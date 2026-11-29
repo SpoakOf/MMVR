@@ -24,7 +24,7 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 
 ## Website and desktop app
 
-MMVR is being built as one shared application that can ship in two forms: a hosted website and a native Windows desktop app. The planned desktop client uses Tauri to package the same frontend rather than maintaining a separate UI. Both versions will use the same provider API and saved-library data model; desktop-specific work will add Windows packaging, app icons, installer updates, and optional local game-folder detection. The desktop wrapper will be added after the shared web/API behavior is stable.
+MMVR is being built as one shared application that can ship in two forms: a hosted website and a native Windows desktop app. The planned desktop client uses Tauri to package the same frontend rather than maintaining a separate UI. Both versions will use the same provider API and saved-library data model; desktop-specific work will add Windows packaging, app icons, installer updates, and optional local game-folder detection. The API can be pointed at a hosted origin through `window.MMVR_API_BASE_URL`, and its CORS allowlist is preconfigured for the Tauri desktop origin. The desktop wrapper will be added after the shared web/API behavior is stable.
 
 ## Provider setup
 
