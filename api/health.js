@@ -1,5 +1,7 @@
-const { json, providerStatus } = require("../lib/providers");
+const { json, cors, providerStatus } = require("../lib/providers");
 module.exports = function handler(req, res) {
+  cors(req, res);
+  if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
   if (req.method !== "GET") return json(res, 405, { error: "Method not allowed." });
   const game = ["bas", "bonelab"].includes(String(req.query.game || "").toLowerCase()) ? String(req.query.game).toLowerCase() : "bas";
   const credentials = {
