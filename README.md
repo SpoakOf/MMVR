@@ -1,34 +1,43 @@
-# MMVR
+# MMVR — PCVR Mod Manager
 
-MMVR is a PCVR-focused mod discovery and library manager for **Blade & Sorcery** and **BONELAB**.
+A desktop-first mod discovery and personal library manager for **Blade & Sorcery** and **BONELAB**.
 
-## Current build
+## Current frontend build
 
-The initial frontend is a static, responsive application with:
-- Separate Blade & Sorcery and BONELAB workspaces.
-- Black and yellow industrial theme inspired by established mod browsing sites.
-- Discover layout with source and category filters.
-- Basic fuzzy matching over clearly labelled preview data.
-- Per-game saved mods stored in browser localStorage.
-- Multi-select saved mods and bulk opening of source pages.
-- Collections, search history, and download-link placeholder.
+- Separate workspaces and saved libraries for both games.
+- Black and yellow industrial theme with a Nexus-inspired, information-dense browsing layout.
+- Search interface with fuzzy matching, typo tolerance, and starter synonym expansion.
+- Source filters for Nexus Mods and mod.io.
+- Category, relevance threshold, and sorting filters.
+- Mod detail modal and source-page opening.
+- Saved mods, multi-select, select-all, and bulk source-link opening.
+- Collections, recently viewed history, and a download-center placeholder.
+- Browser-local persistence using localStorage.
+- Responsive desktop-first layout.
 
-## Important preview-mode note
+## Preview data warning
 
-The current catalogue is demonstration data only. Live Nexus Mods and mod.io search, verified mod metadata, authentication-aware download handling, and direct file-link fetching are not connected yet. The UI must not present preview entries as real mods or claim that a download URL is direct unless the source confirms it.
+The catalogue currently contains **demonstration entries only**. They are not live mods and their counts are illustrative. The provider APIs are not yet connected. The application must not label a provider landing page as a direct file download.
 
-## Planned architecture
+## Planned integrations
 
-- Static frontend hosted on Vercel.
-- Vercel serverless API routes for external provider requests.
-- Nexus Mods and mod.io integrations, subject to their API terms and authentication requirements.
-- API credentials stored only as Vercel environment variables, never in browser JavaScript.
-- Shared components with separate per-game data, filters, and saved libraries.
+1. Nexus Mods API for supported game search, details, files, and download metadata, subject to API access and authentication.
+2. mod.io API for game search, mod details, and available file metadata.
+3. Unified ranking across providers, with source-aware relevance and deduplication.
+4. Verified download handling that distinguishes direct file URLs, provider download pages, and unavailable links.
+
+API credentials will be stored as server-side Vercel environment variables. They must never be embedded in browser JavaScript or committed to this repository.
+
+## Project structure
+
+- `index.html` — application shell
+- `styles.css` — theme and responsive layout
+- `app.js` — frontend state, search, library, and interactions
 
 ## Run locally
 
-Open `index.html` in a modern desktop browser. No build step is required for this preview.
+Open `index.html` in a modern browser. No build step is required for this static preview.
 
 ## Deployment
 
-Vercel project creation and environment variables will be configured later, when the backend integration phase begins.
+Do not configure Vercel yet. Vercel project setup and environment variables will happen when the server-side provider API phase is ready.
