@@ -24,6 +24,7 @@ let collections=readObj("mmvr_collections_v2",{});
 for(const game of ["bas","bonelab"]){collections[game]=(collections[game]||[]).map((item,index)=>({...item,id:item.id||"col-migrated-"+game+"-"+index,ids:Array.isArray(item.ids)?item.ids:[]}));}
 localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));
 let history=readObj("mmvr_history_v2",[]);
+let downloadCache=readObj("mmvr_download_cache_v1",[]);
 function escapeHTML(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function normalize(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").trim()}
 function distance(a,b){const row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let prev=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const old=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=old}}return row[b.length]}
@@ -70,6 +71,17 @@ async function loadModDetails(mod){
   if(data.details?.description)$("detailDescription").textContent=data.details.description;
   if(data.details?.version)$("detailMeta").innerHTML+='<span>Version '+escapeHTML(data.details.version)+'</span>';
   const files=data.files||[];
+  const checkedAt=new Date().toISOString();
+  const cached=files.map(file=>({
+   id:mod.id+"-"+String(file.id||file.name||"file"),
+   modId:mod.id,title:mod.title,game:activeGame,source:mod.source,modUrl:mod.url,
+   name:file.name||"Mod file",version:file.version||"",size:Number(file.size||0),
+   downloadUrl:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?file.download.url:"",
+   status:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?"direct":"provider_page",
+   expiresAt:file.download?.expiresAt||null,checkedAt
+  }));
+  downloadCache=[...cached,...downloadCache.filter(old=>!cached.some(item=>item.id===old.id))].slice(0,150);
+  localStorage.setItem("mmvr_download_cache_v1",JSON.stringify(downloadCache));
   $("detailFiles").innerHTML=files.length?'<div class="file-heading">AVAILABLE FILES</div>'+files.map(file=>{
    let href=mod.url,label="VIEW FILES";
    if(file.download?.status==="direct"&&file.download.url){
@@ -102,7 +114,10 @@ function renderLibrary(){
   }else{
    html=list.length?list.map(c=>'<div class="collection-item"><div class="collection-symbol">≡</div><div class="collection-mod-title"><strong>'+escapeHTML(c.name)+'</strong><small>'+c.ids.length+' mod(s) · '+GAME[activeGame].name+'</small></div><button class="details-button" data-collection-view="'+escapeHTML(c.id)+'">OPEN</button><button class="details-button" data-collection-delete="'+escapeHTML(c.id)+'">DELETE</button></div>').join(""):'<div class="empty-state"><strong>No collections created</strong><p>Create a collection below, then add saved mods from your library.</p></div>';
   }
- }else{html='<div class="empty-state"><strong>Provider downloads are not connected yet</strong><p>Open a mod details panel to view file information returned by a configured provider. A full download queue and install tracking are still being built.</p></div>'}
+ }else if(activePage==="downloads"){
+  const items=downloadCache.filter(item=>item.game===activeGame);
+  html=items.length?items.map(item=>'<div class="collection-item download-item"><div class="collection-symbol">↓</div><div class="collection-mod-title"><strong>'+escapeHTML(item.name)+'</strong><small>'+escapeHTML(item.title)+' · '+escapeHTML(item.version||"Version not listed")+' · '+(item.size?formatBytes(item.size):"Size not provided")+' · '+(item.status==="direct"?"Direct link":"Provider page")+' · Checked '+new Date(item.checkedAt).toLocaleString()+'</small></div><button class="details-button" data-download-open="'+escapeHTML(item.id)+'">'+(item.status==="direct"?"DOWNLOAD":"OPEN PAGE")+'</button><button class="details-button" data-download-remove="'+escapeHTML(item.id)+'">REMOVE</button></div>').join(""):'<div class="empty-state"><strong>No file records saved yet</strong><p>Open a live mod details panel. MMVR will remember the file names and provider download options returned by the source.</p></div>';
+ }else{html='<div class="empty-state"><strong>Download center unavailable</strong><p>Open a live mod details panel to load provider file records.</p></div>'}
  $("libraryContent").innerHTML=html;bindModActions();
  document.querySelectorAll("[data-select]").forEach(c=>c.onchange=()=>{c.checked?selectedIds.add(c.dataset.select):selectedIds.delete(c.dataset.select);updateSelectionInfo()});
  document.querySelectorAll("[data-history-open]").forEach(b=>b.onclick=()=>{const x=history.find(h=>h.id===b.dataset.historyOpen&&h.game===activeGame);if(x)window.open(x.url,"_blank","noopener,noreferrer")});
@@ -110,6 +125,18 @@ function renderLibrary(){
  document.querySelectorAll("[data-collection-delete]").forEach(b=>b.onclick=()=>{if(!confirm("Delete this collection? Saved mods will not be deleted."))return;collections[activeGame]=collections[activeGame].filter(x=>x.id!==b.dataset.collectionDelete);localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));renderLibrary();showToast("Collection deleted")});
  document.querySelectorAll("[data-collection-remove]").forEach(b=>b.onclick=()=>{const c=collections[activeGame].find(x=>x.id===activeCollectionId);if(c)c.ids=c.ids.filter(id=>id!==b.dataset.collectionRemove);localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));renderLibrary();showToast("Removed from collection")});
  document.querySelectorAll("[data-collection-detail]").forEach(b=>b.onclick=()=>openDetails(b.dataset.collectionDetail));
+ document.querySelectorAll("[data-download-open]").forEach(button=>button.onclick=()=>{
+  const item=downloadCache.find(entry=>entry.id===button.dataset.downloadOpen);if(!item)return;
+  const expired=item.expiresAt&&new Date(item.expiresAt).getTime()<Date.now();
+  const target=item.status==="direct"&&!expired?item.downloadUrl:item.modUrl;
+  if(!target)return showToast("No usable download link. Open the mod details again to refresh it.");
+  window.open(target,"_blank","noopener,noreferrer");
+  if(expired)showToast("The direct link expired; opened the provider page instead.");
+ });
+ document.querySelectorAll("[data-download-remove]").forEach(button=>button.onclick=()=>{
+  downloadCache=downloadCache.filter(entry=>entry.id!==button.dataset.downloadRemove);
+  localStorage.setItem("mmvr_download_cache_v1",JSON.stringify(downloadCache));renderLibrary();
+ });
  const back=$("backCollections");if(back)back.onclick=()=>{activeCollectionId=null;renderLibrary()};
  updateSelectionInfo();
 }function updateSelectionInfo(){$("selectionInfo").textContent=selectedIds.size+" selected";const select=$("targetCollection");if(select){const current=select.value;select.innerHTML='<option value="">Choose collection…</option>'+(collections[activeGame]||[]).map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name)+'</option>').join("");if(current)select.value=current}const add=$("addToCollection");if(add)add.disabled=selectedIds.size===0||!(collections[activeGame]||[]).length}
