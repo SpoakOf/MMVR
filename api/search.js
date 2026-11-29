@@ -7,10 +7,15 @@ module.exports = async function handler(req, res) {
   const query = cleanText(req.query.q || "", 100);
   const source = ["all", "nexus", "modio"].includes(req.query.source) ? req.query.source : "all";
   const limit = Math.max(1, Math.min(50, Number.parseInt(req.query.limit || "30", 10) || 30));
+  const credentials = {
+    nexusKey: req.headers["x-nexus-api-key"] || "",
+    key: req.headers["x-modio-api-key"] || "",
+    gameId: req.headers[game === "bas" ? "x-modio-bas-game-id" : "x-modio-bonelab-game-id"] || ""
+  };
   const tasks = [];
-  if ((source === "all" || source === "nexus") && nexusConfigured()) tasks.push(["nexus", nexusSearch(game, query, limit)]);
-  if ((source === "all" || source === "modio") && modioConfig(game)) tasks.push(["modio", modioSearch(game, query, limit)]);
-  if (!tasks.length) return json(res, 200, { game, query, results: [], providers: providerStatus(game), notice: "No provider credentials are configured for this workspace yet." });
+  if ((source === "all" || source === "nexus") && nexusConfigured(credentials.nexusKey)) tasks.push(["nexus", nexusSearch(game, query, limit, credentials.nexusKey)]);
+  if ((source === "all" || source === "modio") && modioConfig(game, credentials)) tasks.push(["modio", modioSearch(game, query, limit, credentials)]);
+  if (!tasks.length) return json(res, 200, { game, query, results: [], providers: providerStatus(game, credentials), notice: "No provider credentials are configured for this workspace yet." });
   const settled = await Promise.allSettled(tasks.map(x => x[1]));
   const results = [];
   const errors = {};
@@ -21,5 +26,5 @@ module.exports = async function handler(req, res) {
   });
   const unique = [...new Map(results.map(mod => [mod.id, mod])).values()];
   unique.sort((a, b) => (b.relevance || 0) - (a.relevance || 0) || b.downloads - a.downloads);
-  return json(res, 200, { game, query, results: unique.slice(0, limit), providers: providerStatus(game), errors, notice: Object.keys(errors).length ? "One or more providers could not be reached." : null });
+  return json(res, 200, { game, query, results: unique.slice(0, limit), providers: providerStatus(game, credentials), errors, notice: Object.keys(errors).length ? "One or more providers could not be reached." : null });
 };
