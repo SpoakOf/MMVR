@@ -1,4 +1,4 @@
-const { json, cleanText, GAME_CONFIG, modioConfig, requestJson, requestNexusGraphQL, normalizeNexus, normalizeModio } = require("../lib/providers");
+const { json, cleanText, GAME_CONFIG, modioConfig, requestJson, requestNexusGraphQL, normalizeNexus, normalizeModio, secureUrl } = require("../lib/providers");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return json(res, 405, { error: "Method not allowed." });
@@ -42,8 +42,8 @@ module.exports = async function handler(req, res) {
         date: file.date || null,
         category: cleanText(file.category, 40),
         primary: Boolean(file.primary),
-        download: rawMod.directDownloadEnabled && /^https:\/\//i.test(file.uri || "")
-          ? { status: "direct", url: file.uri, expiresAt: null }
+        download: rawMod.directDownloadEnabled && secureUrl(file.uri)
+          ? { status: "direct", url: secureUrl(file.uri), expiresAt: null }
           : { status: "provider_page", url: null }
       }));
       return json(res, 200, {
@@ -66,8 +66,8 @@ module.exports = async function handler(req, res) {
       id: file.id, name: cleanText(file.filename || file.name, 160),
       version: cleanText(file.version, 50), size: Number(file.filesize || 0),
       date: file.date_added || null,
-      download: file.download?.binary_url ? {
-        status: "direct", url: file.download.binary_url, expiresAt: file.download.date_expires || null
+      download: secureUrl(file.download?.binary_url) ? {
+        status: "direct", url: secureUrl(file.download.binary_url), expiresAt: file.download.date_expires || null
       } : { status: "provider_page", url: null }
     }));
     return json(res, 200, { mod: normalized, details: { description: cleanText(mod.description, 6000), version: normalized.version }, files });
