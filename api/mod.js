@@ -10,6 +10,8 @@ module.exports = async function handler(req, res) {
   }
   try {
     if (source === "nexus") {
+      const nexusKey = req.headers["x-nexus-api-key"] || "";
+      if (!nexusKey && !process.env.NEXUS_API_KEY) return json(res, 503, { error: "Nexus Mods API key is not configured. Add your key in Settings." });
       const domain = GAME_CONFIG[game].nexusDomain;
       const modQuery = `query MMVRModDetails($filter: ModsFilter, $count: Int) {
         mods(filter: $filter, count: $count) {
@@ -21,7 +23,7 @@ module.exports = async function handler(req, res) {
         gameDomainName: [{ value: domain, op: "EQUALS" }],
         modId: [{ value: id, op: "EQUALS" }]
       };
-      const data = await requestNexusGraphQL(modQuery, { filter, count: 1 });
+      const data = await requestNexusGraphQL(modQuery, { filter, count: 1 }, nexusKey);
       const rawMod = data.mods?.nodes?.[0];
       if (!rawMod) return json(res, 404, { error: "Nexus mod was not found for this game." });
       const filesQuery = `query MMVRModFiles($gameId: ID!, $modId: ID!) {
@@ -31,7 +33,7 @@ module.exports = async function handler(req, res) {
       }`;
       const fileData = await requestNexusGraphQL(filesQuery, {
         gameId: String(rawMod.gameId), modId: String(rawMod.modId)
-      });
+      }, nexusKey);
       const files = (fileData.modFiles || []).map(file => ({
         id: file.fileId,
         name: cleanText(file.name, 160),
