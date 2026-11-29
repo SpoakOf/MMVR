@@ -16,6 +16,8 @@ const demoMods=[
 const synonyms={gun:["guns","firearm","firearms","pistol","rifle","weapon","weapons"],guns:["gun","firearm","firearms","pistol","rifle","weapons"],weapon:["weapons","sword","swords","gun","guns","firearms"],sword:["swords","blade","weapon","weapons"],avatar:["avatars","character","characters","player model"],character:["characters","avatar","avatars","npc"],npc:["npcs","character","characters"],map:["maps","level","levels","arena","environment"],graphics:["visual","visuals","texture","textures","lighting","effects"],realistic:["realism","physics","immersive"],physics:["realistic","movement","gameplay"],blood:["gore","effects","combat"],spiderman:["spider man","superhero","character","avatar"],lightsaber:["light saber","energy sword","sci fi weapon","weapon"]};
 let activeGame="bas",activePage="discover",activeSource="all",searchTerm="",selectedIds=new Set(),currentDetail=null,toastTimer;
 let liveMods=null,liveEnabled=false,providerErrors={},searchTimer=null,requestSerial=0,activeCollectionId=null;
+const searchCache=new Map();
+const SEARCH_CACHE_TTL=45000;
 const savedKey=()=> "mmvr_saved_"+activeGame;
 const saved=()=>JSON.parse(localStorage.getItem(savedKey())||"[]");
 const writeSaved=items=>{localStorage.setItem(savedKey(),JSON.stringify(items));updateStats()};
@@ -43,14 +45,14 @@ function saveSettings(){
  sessionStorage.setItem("mmvr_modio_key",$("modioApiKey").value.trim());
  localStorage.setItem("mmvr_modio_bas_id",$("modioBasGameId").value.trim());
  localStorage.setItem("mmvr_modio_bonelab_id",$("modioBonelabGameId").value.trim());
- closeSettings();liveMods=null;loadProviderHealth();showToast("Provider connections saved for this browser session.");
+ closeSettings();liveMods=null;searchCache.clear();loadProviderHealth();showToast("Provider connections saved for this browser session.");
 }
 function clearSettings(){
  sessionStorage.removeItem("mmvr_nexus_key");
  sessionStorage.removeItem("mmvr_modio_key");
  localStorage.removeItem("mmvr_modio_bas_id");localStorage.removeItem("mmvr_modio_bonelab_id");
  $("modioApiKey").value="";$("modioBasGameId").value="";$("modioBonelabGameId").value="";
- closeSettings();liveEnabled=false;liveMods=null;providerErrors={};renderDiscover();showToast("Provider credentials cleared.");
+ closeSettings();searchCache.clear();liveEnabled=false;liveMods=null;providerErrors={};renderDiscover();showToast("Provider credentials cleared.");
 }
 function showToast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
 function updateStats(){const n=saved().length;$("savedCount").textContent=n;$("statSaved").textContent=n;$("statGame").textContent=GAME[activeGame].short}
@@ -67,8 +69,8 @@ async function loadModDetails(mod){
  $("detailFiles").innerHTML='<div class="file-loading">Loading provider file information…</div>';
  try{
   const params=new URLSearchParams({game:activeGame,source:mod.source,id:mod.providerId});
-  const response=await fetch("/api/mod?"+params.toString(),{headers:providerHeaders()});
-  const data=await response.json();
+  const response=await fetch("/api/mod?"+params.toString(),{headers:providerHeaders(),signal:AbortSignal.timeout(18000)});
+  let data;try{data=await response.json()}catch{throw new Error("The provider returned an unreadable response.")}
   if(!response.ok)throw new Error(data.error||"Could not load file information.");
   if(currentDetail?.id!==mod.id)return;
   if(data.details?.description)$("detailDescription").textContent=data.details.description;
@@ -144,8 +146,29 @@ function renderLibrary(){
  updateSelectionInfo();
 }function updateSelectionInfo(){$("selectionInfo").textContent=selectedIds.size+" selected";const select=$("targetCollection");if(select){const current=select.value;select.innerHTML='<option value="">Choose collection…</option>'+(collections[activeGame]||[]).map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name)+'</option>').join("");if(current)select.value=current}const add=$("addToCollection");if(add)add.disabled=selectedIds.size===0||!(collections[activeGame]||[]).length}
 function renderCurrent(){if(activePage==="discover")renderDiscover();else renderLibrary();updateStats()}
-async function loadProviderHealth(){try{const r=await fetch("/api/health?game="+encodeURIComponent(activeGame),{headers:providerHeaders()});const d=await r.json();liveEnabled=Boolean(d.providers?.nexus?.configured||d.providers?.modio?.configured);if(liveEnabled)await runLiveSearch();else renderDiscover()}catch{liveEnabled=false;renderDiscover()}}
-async function runLiveSearch(){if(!liveEnabled)return;const serial=++requestSerial;const p=new URLSearchParams({game:activeGame,q:searchTerm,source:activeSource,limit:"40"});try{const r=await fetch("/api/search?"+p.toString(),{headers:providerHeaders()});const d=await r.json();if(serial!==requestSerial)return;if(!r.ok)throw new Error(d.error||"Search request failed.");liveMods=Array.isArray(d.results)?d.results:[];providerErrors=d.errors||{};renderDiscover()}catch(e){if(serial!==requestSerial)return;liveMods=[];providerErrors={api:e.message};renderDiscover()}}
+async function loadProviderHealth(){try{const r=await fetch("/api/health?game="+encodeURIComponent(activeGame),{headers:providerHeaders(),signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Provider status unavailable.");const d=await r.json();liveEnabled=Boolean(d.providers?.nexus?.configured||d.providers?.modio?.configured);if(liveEnabled)await runLiveSearch();else renderDiscover()}catch(e){liveEnabled=false;providerErrors={api:e.name==="TimeoutError"?"Provider status check timed out.":"Could not reach the MMVR API."};renderDiscover()}}
+async function runLiveSearch(){
+ if(!liveEnabled)return;
+ const serial=++requestSerial;
+ const p=new URLSearchParams({game:activeGame,q:searchTerm,source:activeSource,limit:"40"});
+ const cacheKey=p.toString();
+ const cached=searchCache.get(cacheKey);
+ if(cached&&Date.now()-cached.at<SEARCH_CACHE_TTL){liveMods=cached.results;providerErrors={...cached.errors};renderDiscover();return}
+ try{
+  const r=await fetch("/api/search?"+cacheKey,{headers:providerHeaders(),signal:AbortSignal.timeout(15000)});
+  let d;try{d=await r.json()}catch{throw new Error("The MMVR API returned an unreadable response.")}
+  if(serial!==requestSerial)return;
+  if(!r.ok)throw new Error(d.error||"Search request failed (HTTP "+r.status+").");
+  liveMods=Array.isArray(d.results)?d.results:[];
+  providerErrors=d.errors||{};
+  searchCache.set(cacheKey,{at:Date.now(),results:liveMods,errors:providerErrors});
+  if(searchCache.size>30){const oldest=searchCache.keys().next().value;searchCache.delete(oldest)}
+  renderDiscover();
+ }catch(e){
+  if(serial!==requestSerial)return;
+  liveMods=[];providerErrors={api:e.name==="TimeoutError"?"The provider request timed out. Try again.":e.message};renderDiscover();
+ }
+}
 function scheduleLiveSearch(){clearTimeout(searchTimer);if(liveEnabled)searchTimer=setTimeout(runLiveSearch,450)}
 function bulkOpen(){const list=saved().filter(m=>selectedIds.size===0||selectedIds.has(m.id));if(!list.length)return showToast("There are no saved mod links to open.");if(list.length>1&&!confirm("Open "+list.length+" source pages in separate tabs? Your browser may block multiple pop-ups."))return;let opened=0;list.forEach((m,i)=>setTimeout(()=>{const w=window.open(m.url,"_blank","noopener,noreferrer");if(w)opened++},i*220));showToast("Opening "+list.length+" saved source pages")}
 function recordSearch(q){if(!q.trim())return;const item={q,game:activeGame,at:new Date().toISOString()};const arr=readObj("mmvr_searches_v2",[]);if(arr[0]?.q!==q||arr[0]?.game!==activeGame)arr.unshift(item);localStorage.setItem("mmvr_searches_v2",JSON.stringify(arr.slice(0,30)))}
