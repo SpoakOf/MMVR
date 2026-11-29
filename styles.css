@@ -30,3 +30,8 @@
 .download-item{align-items:center}
 .download-item .collection-mod-title small{line-height:1.55}
 .download-item .details-button{white-space:nowrap}
+
+/* Detail metadata layout */
+.detail-meta{display:flex;flex-wrap:wrap;gap:7px 13px;margin:10px 0 15px;color:#9da8ac;font-size:10px}
+.detail-meta span{display:inline-flex;align-items:center;gap:5px}
+.file-row small{line-height:1.6}
