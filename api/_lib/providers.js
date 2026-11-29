@@ -26,29 +26,29 @@ function inferCategory(name, description, tags = []) {
   if (/gameplay|physics|movement|combat|mechanic|difficulty/.test(text)) return "Gameplay";
   return "Other";
 }
-function nexusHeaders() {
+function nexusHeaders(apiKey) {
   return {
-    apikey: process.env.NEXUS_APPLICATION_API_KEY || "",
+    apikey: apiKey || process.env.NEXUS_APPLICATION_API_KEY || "",
     "Application-Name": process.env.NEXUS_APPLICATION_NAME || "MMVR",
     "Application-Version": process.env.NEXUS_APPLICATION_VERSION || "0.2.0",
     Accept: "application/json"
   };
 }
-function modioConfig(game) {
+function modioConfig(game, credentials = {}) {
   const cfg = GAME_CONFIG[game];
   if (!cfg) return null;
-  const gameId = cfg.modioId;
-  const key = process.env.MODIO_API_KEY;
+  const gameId = credentials.gameId || cfg.modioId;
+  const key = credentials.key || process.env.MODIO_API_KEY;
   if (!gameId || !key) return null;
   const base = process.env[game === "bas" ? "MODIO_BAS_API_BASE_URL" : "MODIO_BONELAB_API_BASE_URL"]
     || "https://g-" + encodeURIComponent(gameId) + ".modapi.io/v1";
   return { gameId, key, base: base.replace(/\/$/, "") };
 }
-function nexusConfigured() { return Boolean(process.env.NEXUS_APPLICATION_API_KEY); }
-function providerStatus(game) {
+function nexusConfigured(apiKey) { return Boolean(apiKey || process.env.NEXUS_APPLICATION_API_KEY); }
+function providerStatus(game, credentials = {}) {
   return {
-    nexus: { configured: nexusConfigured(), gameSupported: Boolean(GAME_CONFIG[game]) },
-    modio: { configured: Boolean(modioConfig(game)), gameSupported: Boolean(GAME_CONFIG[game]) }
+    nexus: { configured: nexusConfigured(credentials.nexusKey), gameSupported: Boolean(GAME_CONFIG[game]) },
+    modio: { configured: Boolean(modioConfig(game, credentials)), gameSupported: Boolean(GAME_CONFIG[game]) }
   };
 }
 async function requestJson(url, headers = {}) {
@@ -125,9 +125,9 @@ function rankLocally(mods, query) {
     return { ...mod, relevance: score / (terms.length * 5) };
   }).filter(mod => mod.relevance > 0).sort((a, b) => b.relevance - a.relevance || b.downloads - a.downloads);
 }
-async function nexusSearch(game, query, limit) {
+async function nexusSearch(game, query, limit, apiKey) {
   const domain = GAME_CONFIG[game].nexusDomain;
-  const headers = nexusHeaders();
+  const headers = nexusHeaders(apiKey);
   if (!headers.apikey) throw new Error("Nexus application API key is not configured.");
   const endpoints = query
     ? ["trending.json", "latest_added.json"]
@@ -148,8 +148,8 @@ async function nexusSearch(game, query, limit) {
   if (!unique.length && errors.length) throw new Error(errors[0]);
   return ranked.slice(0, limit);
 }
-async function modioSearch(game, query, limit) {
-  const cfg = modioConfig(game);
+async function modioSearch(game, query, limit, credentials = {}) {
+  const cfg = modioConfig(game, credentials);
   if (!cfg) throw new Error("mod.io API key or game ID is not configured.");
   const url = new URL(cfg.base + "/games/" + encodeURIComponent(cfg.gameId) + "/mods");
   url.searchParams.set("api_key", cfg.key);
