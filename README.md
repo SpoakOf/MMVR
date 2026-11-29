@@ -55,14 +55,13 @@ The Vercel serverless API foundation is in place:
 
 Open **Settings** inside MMVR to enter provider credentials:
 
-- Nexus Mods personal API key (for personal/testing use).
 - mod.io read-only API key.
 - The mod.io game ID for Blade & Sorcery.
 - The mod.io game ID for BONELAB.
 
-Credentials are kept in browser `sessionStorage`; the two game IDs are kept in browser `localStorage`. The frontend sends credentials in request headers only when it calls the same-origin API routes. The serverless functions use them for that request and do not need provider keys stored as Vercel environment variables. Clearing credentials removes the stored values.
+Credentials are kept in browser `sessionStorage`; the two game IDs are kept in browser `localStorage`. The frontend sends the mod.io credential in request headers only when it calls the same-origin API routes. Nexus search and details use public GraphQL v2. The serverless functions use them for that request and do not need provider keys stored as Vercel environment variables. Clearing credentials removes the stored values.
 
-Nexus Mods states that personal API keys are intended for experimentation/personal use and that public-facing applications should contact Nexus support for application registration. MMVR must follow the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) before a wider public release. Requests include the required application-identification headers. mod.io documents its API key requirements, per-game API hosts, and read-only GET access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
+Nexus browsing and mod details use the public Nexus GraphQL v2 endpoint, so no personal Nexus key is stored. Nexus Mods still requires public-facing applications to contact support for application registration; MMVR must follow the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) before a wider public release. Requests include application-identification headers. mod.io documents its API key requirements, per-game API hosts, and read-only GET access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
 
 mod.io requests explicitly target the `windows` platform so the catalogue is PCVR-oriented. The BONELAB mod.io game ID is prefilled as `3809`; Blade & Sorcery game ID still needs to be supplied in Settings. The frontend switches to live results when at least one provider is configured. Until credentials and verified game IDs are supplied in Settings, the sample catalogue remains active and clearly labelled as preview data.
 
