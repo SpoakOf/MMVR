@@ -13,6 +13,7 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - mod.io requests target Windows platform for the PCVR-focused catalogue.
 - Per-browser Nexus Mods and mod.io API key settings; credentials are session-only and sent in request headers, never committed to GitHub.
 - Saved mods, bulk source-page opening, and independent per-game libraries.
+- Portable JSON library backups: export both game libraries, collections, browsing history, and file metadata; import merges records without deleting existing data. Provider credentials and temporary direct-download URLs are excluded.
 - Functional collections: create, assign selected saved mods, open a collection, inspect its contents, and remove members.
 - Recently viewed source history.
 - Download center that remembers provider file records, versions, sizes, direct-link status, and provider-page fallbacks after opening a live mod's details.
