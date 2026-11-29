@@ -10,10 +10,10 @@ module.exports = async function handler(req, res) {
   }
   try {
     if (source === "nexus") {
-      const key = process.env.NEXUS_APPLICATION_API_KEY;
-      if (!key) return json(res, 503, { error: "Nexus API is not configured." });
+      const key = req.headers["x-nexus-api-key"] || process.env.NEXUS_APPLICATION_API_KEY;
+      if (!key) return json(res, 503, { error: "Nexus API key is not configured in this browser session." });
       const base = "https://api.nexusmods.com/v1/games/" + GAME_CONFIG[game].nexusDomain + "/mods/" + id;
-      const headers = nexusHeaders();
+      const headers = nexusHeaders(key);
       const [mod, files] = await Promise.all([
         requestJson(base + ".json", headers),
         requestJson(base + "/files.json", headers).catch(() => [])
@@ -28,7 +28,8 @@ module.exports = async function handler(req, res) {
         }))
       });
     }
-    const cfg = modioConfig(game);
+    const credentials = { key: req.headers["x-modio-api-key"] || "", gameId: req.headers[game === "bas" ? "x-modio-bas-game-id" : "x-modio-bonelab-game-id"] || "" };
+    const cfg = modioConfig(game, credentials);
     if (!cfg) return json(res, 503, { error: "mod.io API is not configured for this game." });
     const base = cfg.base + "/games/" + encodeURIComponent(cfg.gameId) + "/mods/" + encodeURIComponent(id);
     const auth = { Accept: "application/json" };
