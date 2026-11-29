@@ -2,37 +2,34 @@
 
 A desktop-first mod discovery and personal library manager for **Blade & Sorcery** and **BONELAB**.
 
-## Current frontend build
+## Current build
 
-- Separate workspaces and saved libraries for both games.
-- Black and yellow industrial theme with a Nexus-inspired, information-dense browsing layout.
-- Search interface with fuzzy matching, typo tolerance, and starter synonym expansion.
-- Source filters for Nexus Mods and mod.io.
-- Category, relevance threshold, and sorting filters.
-- Mod detail modal and source-page opening.
-- Saved mods, multi-select, select-all, and bulk source-link opening.
-- Collections, recently viewed history, and a download-center placeholder.
-- Browser-local persistence using localStorage.
-- Responsive desktop-first layout.
+- Separate Blade & Sorcery and BONELAB workspaces.
+- Black/yellow desktop interface with source, category, relevance, and sort filters.
+- Fuzzy search with typo tolerance and synonym expansion.
+- Live Nexus Mods public GraphQL search and mod.io REST search API routes.
+- Provider detail lookups with available file metadata and cautious direct-download handling.
+- mod.io requests target Windows platform for the PCVR-focused catalogue.
+- Per-browser mod.io key and game ID settings; credentials are sent in request headers and are not committed to GitHub.
+- Saved mods, bulk source-page opening, and independent per-game libraries.
+- Functional collections: create, assign selected saved mods, open a collection, inspect its contents, and remove members.
+- Recently viewed source history.
+- Browser-local persistence for saved mods, collections, and history.
+- Sample cards remain clearly labelled as preview data when no provider is connected.
 
-## Preview data warning
+## Provider setup
 
-The catalogue currently contains **demonstration entries only**. They are not live mods and their counts are illustrative. The provider APIs are not yet connected. The application must not label a provider landing page as a direct file download.
+Open MMVR Settings to add a mod.io read-only API key and game IDs. The BONELAB game ID is prefilled; add the Blade & Sorcery game ID when you have confirmed it from mod.io. Nexus browsing uses the public GraphQL search route and does not require a personal API key in this build.
 
-## Planned integrations
+The API routes are:
 
-1. Nexus Mods API for supported game search, details, files, and download metadata, subject to API access and authentication.
-2. mod.io API for game search, mod details, and available file metadata.
-3. Unified ranking across providers, with source-aware relevance and deduplication.
-4. Verified download handling that distinguishes direct file URLs, provider download pages, and unavailable links.
+- `GET /api/health?game=bas|bonelab`
+- `GET /api/search?game=bas|bonelab&q=...&source=all|nexus|modio`
+- `GET /api/mod?game=bas|bonelab&source=nexus|modio&id=...`
 
-API credentials will be stored as server-side Vercel environment variables. They must never be embedded in browser JavaScript or committed to this repository.
+Shared provider normalization and request helpers are in `lib/providers.js`. Provider keys are not stored as shared Vercel environment variables; the mod.io key is held in browser session storage and passed only with same-origin API requests. Clear the credentials in Settings when finished.
 
-## Project structure
-
-- `index.html` — application shell
-- `styles.css` — theme and responsive layout
-- `app.js` — frontend state, search, library, and interactions
+Nexus Mods requires public-facing applications to follow its registration and acceptable-use requirements before wider distribution. Review the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy). mod.io API usage is documented in the [REST API introduction](https://docs.mod.io/restapi/introduction).
 
 ## Run locally
 
