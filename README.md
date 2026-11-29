@@ -14,8 +14,13 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Saved mods, bulk source-page opening, and independent per-game libraries.
 - Functional collections: create, assign selected saved mods, open a collection, inspect its contents, and remove members.
 - Recently viewed source history.
-- Browser-local persistence for saved mods, collections, and history.
+- Download center that remembers provider file records, versions, sizes, direct-link status, and provider-page fallbacks after opening a live mod's details.
+- Browser-local persistence for saved mods, collections, history, and cached file records.
 - Sample cards remain clearly labelled as preview data when no provider is connected.
+
+## Website and desktop app
+
+MMVR is being built as one shared application that can ship in two forms: a hosted website and a native Windows desktop app. The planned desktop client uses Tauri to package the same frontend rather than maintaining a separate UI. Both versions will use the same provider API and saved-library data model; desktop-specific work will add Windows packaging, app icons, installer updates, and optional local game-folder detection. The desktop wrapper will be added after the shared web/API behavior is stable.
 
 ## Provider setup
 
