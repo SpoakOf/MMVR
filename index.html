@@ -12,7 +12,7 @@
 <header class="topbar">
  <a class="brand" href="#" aria-label="MMVR home"><span class="brand-mark">M</span><span class="brand-word">MM<span>VR</span></span></a>
  <div class="global-search-wrap"><span class="search-glyph">⌕</span><input id="globalSearch" type="search" placeholder="Search mods, creators, tags, or describe what you want..." autocomplete="off"><kbd> / </kbd><div id="suggestions" class="suggestions hidden"></div></div>
- <div class="topbar-right"><span class="connection-state"><i></i> LOCAL LIBRARY</span><button class="header-button" id="settingsButton">Settings</button></div>
+ <div class="topbar-right"><span class="connection-state" id="providerStatus"><i></i> CHECKING PROVIDERS</span><button class="header-button" id="settingsButton">Settings</button></div>
 </header>
 <div class="app-layout">
 <aside class="sidebar">
@@ -53,7 +53,7 @@
    </div>
   </div>
   <div id="modResults" class="mod-results"></div>
-  <div class="preview-notice"><strong>PREVIEW CATALOGUE</strong><span>These are clearly labelled sample cards used to build the interface. Live Nexus Mods and mod.io listings will replace them after API integration.</span></div>
+  <div class="preview-notice" id="catalogueNotice"><strong id="catalogueNoticeTitle">PREVIEW CATALOGUE</strong><span id="catalogueNoticeText">These are sample cards, not live mods.</span></div>
  </section>
  <section id="libraryView" class="view hidden">
   <div class="page-heading"><div class="eyebrow" id="libraryEyebrow">YOUR LIBRARY</div><h1 id="libraryTitle">Saved mods</h1><p id="libraryDescription">Your saved mods for this game.</p></div>
@@ -65,7 +65,7 @@
 </main>
 </div>
 </div>
-<div id="detailModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><div class="modal-backdrop" data-close-modal></div><div class="modal-card"><button class="modal-close" data-close-modal aria-label="Close">×</button><div class="modal-banner"><span class="modal-banner-label">MOD DETAILS</span><span class="modal-banner-mark">MMVR</span></div><div class="modal-body"><div class="eyebrow" id="detailSource">SOURCE</div><h2 id="detailTitle">Mod title</h2><div class="detail-meta" id="detailMeta"></div><p id="detailDescription"></p><div class="detail-tags" id="detailTags"></div><div class="detail-actions"><button class="button button-yellow" id="detailSave">Save mod</button><button class="button button-ghost" id="detailOpen">Open source page</button></div><div class="detail-footnote">Source links open on the original mod platform. Download availability and direct-file links will be verified through the provider APIs in a later phase.</div></div></div></div>
+<div id="detailModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><div class="modal-backdrop" data-close-modal></div><div class="modal-card"><button class="modal-close" data-close-modal aria-label="Close">×</button><div class="modal-banner"><span class="modal-banner-label">MOD DETAILS</span><span class="modal-banner-mark">MMVR</span></div><div class="modal-body"><div class="eyebrow" id="detailSource">SOURCE</div><h2 id="detailTitle">Mod title</h2><div class="detail-meta" id="detailMeta"></div><p id="detailDescription"></p><div class="detail-tags" id="detailTags"></div><div class="detail-files" id="detailFiles"></div><div class="detail-actions"><button class="button button-yellow" id="detailSave">Save mod</button><button class="button button-ghost" id="detailOpen">Open source page</button></div><div class="detail-footnote">Source links open on the original mod platform. Download availability and direct-file links will be verified through the provider APIs in a later phase.</div></div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="app.js" defer></script>
 </body>
