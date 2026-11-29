@@ -16,6 +16,16 @@ function safeNumber(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
+function inferCategory(name, description, tags = []) {
+  const text = [name, description, ...tags].join(" ").toLowerCase();
+  if (/avatar|character|npc|player model|skin/.test(text)) return "Characters";
+  if (/weapon|sword|gun|firearm|pistol|rifle|blade/.test(text)) return "Weapons";
+  if (/map|level|arena|environment|sandbox/.test(text)) return "Maps";
+  if (/framework|sdk|library|api|dependency|loader/.test(text)) return "Frameworks";
+  if (/texture|visual|graphic|lighting|shader|effect|reshade/.test(text)) return "Visuals";
+  if (/gameplay|physics|movement|combat|mechanic|difficulty/.test(text)) return "Gameplay";
+  return "Other";
+}
 function nexusHeaders() {
   return {
     apikey: process.env.NEXUS_APPLICATION_API_KEY || "",
@@ -64,7 +74,7 @@ function normalizeNexus(mod, game) {
     title: cleanText(mod.name || mod.name_display, 140),
     author: cleanText(mod.uploaded_by || mod.author, 80) || "Unknown creator",
     description: cleanText(mod.summary || mod.description, 420),
-    category: cleanText(mod.category_name || "Other", 40),
+    category: inferCategory(mod.name, mod.summary, []),
     tags: [],
     downloads: safeNumber(mod.mod_downloads || mod.downloads),
     date: mod.updated_timestamp ? new Date(Number(mod.updated_timestamp) * 1000).toISOString().slice(0, 10) : "",
@@ -87,7 +97,7 @@ function normalizeModio(mod, game) {
     title: cleanText(mod.name, 140),
     author: cleanText(mod.submitted_by?.username || mod.submitted_by?.display_name, 80) || "Unknown creator",
     description: cleanText(mod.summary || mod.description, 420),
-    category: cleanText(mod.tags?.[0]?.name || "Other", 40),
+    category: inferCategory(mod.name, mod.summary, Array.isArray(mod.tags) ? mod.tags.map(t => t.name) : []),
     tags: Array.isArray(mod.tags) ? mod.tags.map(t => cleanText(t.name, 32)).filter(Boolean).slice(0, 8) : [],
     downloads: safeNumber(mod.stats?.downloads_total),
     date: mod.date_updated ? new Date(Number(mod.date_updated) * 1000).toISOString().slice(0, 10) : "",
