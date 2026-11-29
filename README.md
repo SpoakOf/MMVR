@@ -51,15 +51,19 @@ The Vercel serverless API foundation is in place:
 - `GET /api/mod?game=...&source=...&id=...` fetches mod details and available file metadata on demand.
 - Shared provider normalization and request helpers are in `api/_lib/providers.js`.
 
-### Required Vercel environment variables (do not add until deployment setup)
+### Provider connection and credential handling
 
-- `NEXUS_APPLICATION_API_KEY` — an approved application key appropriate for the app's distribution. Do not put a personal Nexus API key on a shared server.
-- `NEXUS_APPLICATION_NAME` — MMVR.
-- `NEXUS_APPLICATION_VERSION` — current app version.
-- `MODIO_API_KEY` — mod.io read-only API key.
-- `MODIO_BAS_GAME_ID` and `MODIO_BONELAB_GAME_ID` — verified mod.io game IDs.
-- Optional `MODIO_BAS_API_BASE_URL` and `MODIO_BONELAB_API_BASE_URL` for custom mod.io API hosts.
+Open **Settings** inside MMVR to enter provider credentials:
 
-Provider calls run server-side. Nexus Mods asks developers to identify their application in request headers and requires public-facing applications to follow its registration process; review the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy). mod.io requires an API key and documents its game-specific API hosts and read-only key access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
+- Nexus Mods personal API key (for personal/testing use).
+- mod.io read-only API key.
+- The mod.io game ID for Blade & Sorcery.
+- The mod.io game ID for BONELAB.
 
-The frontend switches to live results when at least one provider is configured. Until credentials and verified game IDs are supplied, the sample catalogue remains active and clearly labelled as preview data.
+Credentials are kept in browser `sessionStorage`; the two game IDs are kept in browser `localStorage`. The frontend sends credentials in request headers only when it calls the same-origin API routes. The serverless functions use them for that request and do not need provider keys stored as Vercel environment variables. Clearing credentials removes the stored values.
+
+Nexus Mods states that personal API keys are intended for experimentation/personal use and that public-facing applications should contact Nexus support for application registration. MMVR must follow the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) before a wider public release. Requests include the required application-identification headers. mod.io documents its API key requirements, per-game API hosts, and read-only GET access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
+
+The frontend switches to live results when at least one provider is configured. Until credentials and verified game IDs are supplied in Settings, the sample catalogue remains active and clearly labelled as preview data.
+
+Vercel will host the frontend and API routes; provider credentials are not required as shared Vercel environment variables in this per-user credential design.
