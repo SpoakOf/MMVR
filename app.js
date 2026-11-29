@@ -63,12 +63,30 @@ function cardHTML(m,opts={}){const isSaved=saved().some(x=>x.id===m.id),thumb=m.
 function renderDiscover(){const items=matches();$("resultCount").textContent=items.length+(liveEnabled?" live ":" preview ")+(items.length===1?"result":"results");$("modResults").innerHTML=items.length?items.map(m=>cardHTML(m)).join(""):(liveEnabled?'<div class="empty-state"><strong>No live mods matched</strong><p>Try a broader search or change provider filters.</p></div>':'<div class="empty-state"><strong>No matching preview mods</strong><p>Try another phrase, broaden the match threshold, or clear a filter.</p></div>');const errors=Object.entries(providerErrors).map(([k,v])=>k+": "+v).join(" · ");$("catalogueNoticeTitle").textContent=liveEnabled?"LIVE PROVIDER RESULTS":"PREVIEW CATALOGUE";$("catalogueNoticeText").textContent=liveEnabled?(errors||"Live listings from configured provider APIs. File links are shown only when a provider returns them."):"These are demonstration cards, not real mods. Configure provider credentials during deployment to enable live listings.";$("providerStatus").innerHTML="<i></i> "+(liveEnabled?"LIVE API MODE":"PREVIEW MODE");bindModActions()}
 function bindModActions(){document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>toggleSaved(b.dataset.save));document.querySelectorAll("[data-details]").forEach(b=>b.onclick=()=>openDetails(b.dataset.details));document.querySelectorAll("[data-select]").forEach(c=>c.onchange=()=>{c.checked?selectedIds.add(c.dataset.select):selectedIds.delete(c.dataset.select);updateSelectionInfo()})}
 function toggleSaved(id){const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);if(!mod)return;const list=saved();const exists=list.some(m=>m.id===id);writeSaved(exists?list.filter(m=>m.id!==id):[...list,mod]);showToast(exists?"Removed from saved mods":"Saved to "+GAME[activeGame].name+" library");renderCurrent()}
-function openDetails(id){const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);if(!mod)return;currentDetail=mod;$("detailSource").textContent=mod.source==="nexus"?"NEXUS MODS":"mod.io";$("detailTitle").textContent=mod.title;$("detailMeta").innerHTML='<span>By '+escapeHTML(mod.author)+'</span><span>'+escapeHTML(mod.category)+'</span><span>'+mod.downloads.toLocaleString()+(liveEnabled?' downloads':' preview downloads')+'</span><span>Updated '+new Date(mod.date+"T12:00:00").toLocaleDateString()+'</span>';$("detailDescription").textContent=mod.description;$("detailTags").innerHTML=(mod.tags||[]).map(t=>'<span class="tag">'+escapeHTML(t)+'</span>').join("");$("detailFiles").innerHTML="";if(mod.providerId&&liveEnabled)loadModDetails(mod);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod";$("detailModal").classList.remove("hidden");document.body.style.overflow="hidden";$("detailSave").onclick=()=>{toggleSaved(mod.id);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod"};$("detailOpen").onclick=()=>openSource(mod)}
+function openDetails(id){
+ const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);
+ if(!mod)return;
+ currentDetail=mod;
+ $("detailSource").textContent=mod.source==="nexus"?"NEXUS MODS":mod.source==="modio"?"mod.io":"MMVR PREVIEW";
+ $("detailTitle").textContent=mod.title;
+ const meta=['<span>By '+escapeHTML(mod.author||"Unknown creator")+'</span>','<span>'+escapeHTML(mod.category||"Uncategorized")+'</span>','<span>'+Number(mod.downloads||0).toLocaleString()+(mod.providerId?' downloads':' preview downloads')+'</span>','<span>'+escapeHTML(GAME[mod.game||activeGame]?.name||"Unknown game")+'</span>'];
+ if(mod.date){const date=new Date(mod.date+"T12:00:00");if(!Number.isNaN(date.getTime()))meta.push('<span>Updated '+date.toLocaleDateString()+'</span>')}
+ if(mod.version)meta.push('<span>Version '+escapeHTML(mod.version)+'</span>');
+ $("detailMeta").innerHTML=meta.join("");
+ $("detailDescription").textContent=mod.description||"No description was provided by the source.";
+ $("detailTags").innerHTML=(mod.tags||[]).map(t=>'<span class="tag">'+escapeHTML(t)+'</span>').join("");
+ $("detailFiles").innerHTML=mod.providerId?'<div class="file-loading">Loading current provider file information…</div>':'<div class="file-loading">Preview entry — live file information is unavailable.</div>';
+ if(mod.providerId&&liveEnabled)loadModDetails(mod);
+ $("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod";
+ $("detailModal").classList.remove("hidden");document.body.style.overflow="hidden";
+ $("detailSave").onclick=()=>{toggleSaved(mod.id);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod"};
+ $("detailOpen").onclick=()=>openSource(mod);
+}
 function providerHeaders(){return {"x-nexus-api-key":sessionStorage.getItem("mmvr_nexus_key")||"","x-modio-api-key":sessionStorage.getItem("mmvr_modio_key")||"","x-modio-bas-game-id":localStorage.getItem("mmvr_modio_bas_id")||"","x-modio-bonelab-game-id":localStorage.getItem("mmvr_modio_bonelab_id")||""}}
 async function loadModDetails(mod){
  $("detailFiles").innerHTML='<div class="file-loading">Loading provider file information…</div>';
  try{
-  const params=new URLSearchParams({game:activeGame,source:mod.source,id:mod.providerId});
+  const params=new URLSearchParams({game:mod.game||activeGame,source:mod.source,id:mod.providerId});
   const response=await fetch("/api/mod?"+params.toString(),{headers:providerHeaders(),signal:AbortSignal.timeout(18000)});
   let data;try{data=await response.json()}catch{throw new Error("The provider returned an unreadable response.")}
   if(!response.ok)throw new Error(data.error||"Could not load file information.");
@@ -79,7 +97,7 @@ async function loadModDetails(mod){
   const checkedAt=new Date().toISOString();
   const cached=files.map(file=>({
    id:mod.id+"-"+String(file.id||file.name||"file"),
-   modId:mod.id,title:mod.title,game:activeGame,source:mod.source,modUrl:mod.url,
+   modId:mod.id,title:mod.title,game:mod.game||activeGame,source:mod.source,modUrl:mod.url,
    name:file.name||"Mod file",version:file.version||"",size:Number(file.size||0),
    downloadUrl:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?file.download.url:"",
    status:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?"direct":"provider_page",
@@ -93,7 +111,8 @@ async function loadModDetails(mod){
     try{if(new URL(file.download.url).protocol==="https:"){href=file.download.url;label="DOWNLOAD"}}catch{}
    }
    const size=file.size?formatBytes(file.size):"Size not provided";
-   return '<div class="file-row"><div><strong>'+escapeHTML(file.name||"Mod file")+'</strong><small>'+escapeHTML(file.version||"Version not listed")+' · '+size+' · '+(label==="DOWNLOAD"?"Direct provider link":"Provider download page")+'</small></div><a class="details-button" href="'+escapeHTML(href)+'" target="_blank" rel="noopener noreferrer">'+label+'</a></div>';
+   const flags=[file.primary?"PRIMARY FILE":"",file.category||""].filter(Boolean).join(" · ");
+    return '<div class="file-row"><div><strong>'+escapeHTML(file.name||"Mod file")+'</strong><small>'+escapeHTML(file.version||"Version not listed")+' · '+size+' · '+(label==="DOWNLOAD"?"Direct provider link":"Provider download page")+(flags?" · "+escapeHTML(flags):"")+'</small></div><a class="details-button" href="'+escapeHTML(href)+'" target="_blank" rel="noopener noreferrer">'+label+'</a></div>';
   }).join(""):'<div class="file-loading">No file records were returned by this provider.</div>';
  }catch(error){if(currentDetail?.id===mod.id)$("detailFiles").innerHTML='<div class="file-loading">'+escapeHTML(error.message)+'</div>'}
 }
