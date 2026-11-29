@@ -41,3 +41,25 @@ Open `index.html` in a modern browser. No build step is required for this static
 ## Deployment
 
 Do not configure Vercel yet. Vercel project setup and environment variables will happen when the server-side provider API phase is ready.
+
+## Server-side API foundation
+
+The Vercel serverless API foundation is in place:
+
+- `GET /api/health?game=bas|bonelab` reports provider configuration without exposing credentials.
+- `GET /api/search?game=bas|bonelab&q=...&source=all|nexus|modio` combines provider search results.
+- `GET /api/mod?game=...&source=...&id=...` fetches mod details and available file metadata on demand.
+- Shared provider normalization and request helpers are in `api/_lib/providers.js`.
+
+### Required Vercel environment variables (do not add until deployment setup)
+
+- `NEXUS_APPLICATION_API_KEY` — an approved application key appropriate for the app's distribution. Do not put a personal Nexus API key on a shared server.
+- `NEXUS_APPLICATION_NAME` — MMVR.
+- `NEXUS_APPLICATION_VERSION` — current app version.
+- `MODIO_API_KEY` — mod.io read-only API key.
+- `MODIO_BAS_GAME_ID` and `MODIO_BONELAB_GAME_ID` — verified mod.io game IDs.
+- Optional `MODIO_BAS_API_BASE_URL` and `MODIO_BONELAB_API_BASE_URL` for custom mod.io API hosts.
+
+Provider calls run server-side. Nexus Mods asks developers to identify their application in request headers and requires public-facing applications to follow its registration process; review the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy). mod.io requires an API key and documents its game-specific API hosts and read-only key access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
+
+The frontend switches to live results when at least one provider is configured. Until credentials and verified game IDs are supplied, the sample catalogue remains active and clearly labelled as preview data.
