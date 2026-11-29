@@ -49,7 +49,7 @@ The Vercel serverless API foundation is in place:
 - `GET /api/health?game=bas|bonelab` reports provider configuration without exposing credentials.
 - `GET /api/search?game=bas|bonelab&q=...&source=all|nexus|modio` combines provider search results.
 - `GET /api/mod?game=...&source=...&id=...` fetches mod details and available file metadata on demand.
-- Shared provider normalization and request helpers are in `api/_lib/providers.js`.
+- Shared provider normalization and request helpers are in `lib/providers.js`.
 
 ### Provider connection and credential handling
 
@@ -64,6 +64,6 @@ Credentials are kept in browser `sessionStorage`; the two game IDs are kept in b
 
 Nexus Mods states that personal API keys are intended for experimentation/personal use and that public-facing applications should contact Nexus support for application registration. MMVR must follow the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) before a wider public release. Requests include the required application-identification headers. mod.io documents its API key requirements, per-game API hosts, and read-only GET access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
 
-The frontend switches to live results when at least one provider is configured. Until credentials and verified game IDs are supplied in Settings, the sample catalogue remains active and clearly labelled as preview data.
+mod.io requests explicitly target the `windows` platform so the catalogue is PCVR-oriented. The BONELAB mod.io game ID is prefilled as `3809`; Blade & Sorcery game ID still needs to be supplied in Settings. The frontend switches to live results when at least one provider is configured. Until credentials and verified game IDs are supplied in Settings, the sample catalogue remains active and clearly labelled as preview data.
 
 Vercel will host the frontend and API routes; provider credentials are not required as shared Vercel environment variables in this per-user credential design.
