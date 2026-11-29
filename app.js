@@ -28,6 +28,7 @@ localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));
 let history=readObj("mmvr_history_v2",[]);
 let downloadCache=readObj("mmvr_download_cache_v1",[]);
 function escapeHTML(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function apiUrl(path){const base=String(window.MMVR_API_BASE_URL||"").trim().replace(/\/+$/,"");return base+path}
 function normalize(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").trim()}
 function distance(a,b){const row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let prev=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const old=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=old}}return row[b.length]}
 function expandedTerms(q){const terms=normalize(q).split(/\s+/).filter(Boolean),out=new Set(terms);terms.forEach(t=>(synonyms[t]||[]).forEach(x=>normalize(x).split(" ").forEach(y=>out.add(y))));return [...out]}
@@ -87,7 +88,7 @@ async function loadModDetails(mod){
  $("detailFiles").innerHTML='<div class="file-loading">Loading provider file information…</div>';
  try{
   const params=new URLSearchParams({game:mod.game||activeGame,source:mod.source,id:mod.providerId});
-  const response=await fetch("/api/mod?"+params.toString(),{headers:providerHeaders(),signal:AbortSignal.timeout(18000)});
+  const response=await fetch(apiUrl("/api/mod?")+params.toString(),{headers:providerHeaders(),signal:AbortSignal.timeout(18000)});
   let data;try{data=await response.json()}catch{throw new Error("The provider returned an unreadable response.")}
   if(!response.ok)throw new Error(data.error||"Could not load file information.");
   if(currentDetail?.id!==mod.id)return;
@@ -165,7 +166,7 @@ function renderLibrary(){
  updateSelectionInfo();
 }function updateSelectionInfo(){$("selectionInfo").textContent=selectedIds.size+" selected";const select=$("targetCollection");if(select){const current=select.value;select.innerHTML='<option value="">Choose collection…</option>'+(collections[activeGame]||[]).map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name)+'</option>').join("");if(current)select.value=current}const add=$("addToCollection");if(add)add.disabled=selectedIds.size===0||!(collections[activeGame]||[]).length}
 function renderCurrent(){if(activePage==="discover")renderDiscover();else renderLibrary();updateStats()}
-async function loadProviderHealth(){try{const r=await fetch("/api/health?game="+encodeURIComponent(activeGame),{headers:providerHeaders(),signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Provider status unavailable.");const d=await r.json();liveEnabled=Boolean(d.providers?.nexus?.configured||d.providers?.modio?.configured);if(liveEnabled)await runLiveSearch();else renderDiscover()}catch(e){liveEnabled=false;providerErrors={api:e.name==="TimeoutError"?"Provider status check timed out.":"Could not reach the MMVR API."};renderDiscover()}}
+async function loadProviderHealth(){try{const r=await fetch(apiUrl("/api/health?game=")+encodeURIComponent(activeGame),{headers:providerHeaders(),signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Provider status unavailable.");const d=await r.json();liveEnabled=Boolean(d.providers?.nexus?.configured||d.providers?.modio?.configured);if(liveEnabled)await runLiveSearch();else renderDiscover()}catch(e){liveEnabled=false;providerErrors={api:e.name==="TimeoutError"?"Provider status check timed out.":"Could not reach the MMVR API."};renderDiscover()}}
 async function runLiveSearch(){
  if(!liveEnabled)return;
  const serial=++requestSerial;
@@ -174,7 +175,7 @@ async function runLiveSearch(){
  const cached=searchCache.get(cacheKey);
  if(cached&&Date.now()-cached.at<SEARCH_CACHE_TTL){liveMods=cached.results;providerErrors={...cached.errors};renderDiscover();return}
  try{
-  const r=await fetch("/api/search?"+cacheKey,{headers:providerHeaders(),signal:AbortSignal.timeout(15000)});
+  const r=await fetch(apiUrl("/api/search?")+cacheKey,{headers:providerHeaders(),signal:AbortSignal.timeout(15000)});
   let d;try{d=await r.json()}catch{throw new Error("The MMVR API returned an unreadable response.")}
   if(serial!==requestSerial)return;
   if(!r.ok)throw new Error(d.error||"Search request failed (HTTP "+r.status+").");
