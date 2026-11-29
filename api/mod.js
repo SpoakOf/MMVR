@@ -1,4 +1,4 @@
-const { json, cleanText, GAME_CONFIG, nexusHeaders, modioConfig, requestJson, normalizeNexus, normalizeModio } = require("../lib/providers");
+const { json, cleanText, GAME_CONFIG, modioConfig, requestJson, requestNexusGraphQL, normalizeNexus, normalizeModio } = require("../lib/providers");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return json(res, 405, { error: "Method not allowed." });
@@ -10,22 +10,44 @@ module.exports = async function handler(req, res) {
   }
   try {
     if (source === "nexus") {
-      const key = req.headers["x-nexus-api-key"] || process.env.NEXUS_APPLICATION_API_KEY;
-      if (!key) return json(res, 503, { error: "Nexus API key is not configured in this browser session." });
-      const base = "https://api.nexusmods.com/v1/games/" + GAME_CONFIG[game].nexusDomain + "/mods/" + id;
-      const headers = nexusHeaders(key);
-      const [mod, files] = await Promise.all([
-        requestJson(base + ".json", headers),
-        requestJson(base + "/files.json", headers).catch(() => [])
-      ]);
+      const domain = GAME_CONFIG[game].nexusDomain;
+      const modQuery = `query MMVRModDetails($filter: ModsFilter, $count: Int) {
+        mods(filter: $filter, count: $count) {
+          nodes { id modId gameId name author category summary description pictureUrl downloads updatedAt version directDownloadEnabled }
+        }
+      }`;
+      const filter = {
+        op: "AND",
+        gameDomainName: [{ value: domain, op: "EQUALS" }],
+        modId: [{ value: id, op: "EQUALS" }]
+      };
+      const data = await requestNexusGraphQL(modQuery, { filter, count: 1 });
+      const rawMod = data.mods?.nodes?.[0];
+      if (!rawMod) return json(res, 404, { error: "Nexus mod was not found for this game." });
+      const filesQuery = `query MMVRModFiles($gameId: ID!, $modId: ID!) {
+        modFiles(gameId: $gameId, modId: $modId) {
+          fileId name version size sizeInBytes date category primary uri totalDownloads
+        }
+      }`;
+      const fileData = await requestNexusGraphQL(filesQuery, {
+        gameId: String(rawMod.gameId), modId: String(rawMod.modId)
+      });
+      const files = (fileData.modFiles || []).map(file => ({
+        id: file.fileId,
+        name: cleanText(file.name, 160),
+        version: cleanText(file.version, 50),
+        size: Number(file.sizeInBytes || Number(file.size || 0) * 1024),
+        date: file.date || null,
+        category: cleanText(file.category, 40),
+        primary: Boolean(file.primary),
+        download: rawMod.directDownloadEnabled && /^https:\/\//i.test(file.uri || "")
+          ? { status: "direct", url: file.uri, expiresAt: null }
+          : { status: "provider_page", url: null }
+      }));
       return json(res, 200, {
-        mod: normalizeNexus(mod, game),
-        details: { description: cleanText(mod.description, 6000), version: cleanText(mod.version, 50), updated: mod.updated_timestamp || null },
-        files: (Array.isArray(files) ? files : files.files || []).map(file => ({
-          id: file.file_id, name: cleanText(file.name, 160), version: cleanText(file.version, 50),
-          size: Number(file.size_kb || 0) * 1024, category: cleanText(file.category_name, 60),
-          primary: Boolean(file.is_primary), download: { status: "provider_page", url: null }
-        }))
+        mod: normalizeNexus(rawMod, game),
+        details: { description: cleanText(rawMod.description || rawMod.summary, 6000), version: cleanText(rawMod.version, 50), updated: rawMod.updatedAt || null },
+        files
       });
     }
     const credentials = { key: req.headers["x-modio-api-key"] || "", gameId: req.headers[game === "bas" ? "x-modio-bas-game-id" : "x-modio-bonelab-game-id"] || "" };
