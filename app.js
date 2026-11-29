@@ -31,7 +31,7 @@ function openSettings(){
  $("nexusApiKey").value=sessionStorage.getItem("mmvr_nexus_key")||"";
  $("modioApiKey").value=sessionStorage.getItem("mmvr_modio_key")||"";
  $("modioBasGameId").value=localStorage.getItem("mmvr_modio_bas_id")||"";
- $("modioBonelabGameId").value=localStorage.getItem("mmvr_modio_bonelab_id")||"";
+ $("modioBonelabGameId").value=localStorage.getItem("mmvr_modio_bonelab_id")||"3809";
  $("settingsModal").classList.remove("hidden");document.body.style.overflow="hidden";
 }
 function closeSettings(){$("settingsModal").classList.add("hidden");document.body.style.overflow=""}
