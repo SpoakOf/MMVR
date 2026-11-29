@@ -16,6 +16,7 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Recently viewed source history.
 - Download center that remembers provider file records, versions, sizes, direct-link status, and provider-page fallbacks after opening a live mod's details.
 - Browser-local persistence for saved mods, collections, history, and cached file records.
+- Provider search cache (45-second per-query lifetime), request timeouts, stale-request protection, and clearer provider/API error feedback.
 - Sample cards remain clearly labelled as preview data when no provider is connected.
 
 ## Website and desktop app
