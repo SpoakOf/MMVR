@@ -1,4 +1,4 @@
-const { json, cleanText, GAME_CONFIG, nexusHeaders, modioConfig, requestJson, normalizeNexus, normalizeModio } = require("./_lib/providers");
+const { json, cleanText, GAME_CONFIG, nexusHeaders, modioConfig, requestJson, normalizeNexus, normalizeModio } = require("../lib/providers");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return json(res, 405, { error: "Method not allowed." });
