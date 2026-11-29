@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
     const cfg = modioConfig(game, credentials);
     if (!cfg) return json(res, 503, { error: "mod.io API is not configured for this game." });
     const base = cfg.base + "/games/" + encodeURIComponent(cfg.gameId) + "/mods/" + encodeURIComponent(id);
-    const auth = { Accept: "application/json" };
+    const auth = { Accept: "application/json", "X-Modio-Platform": "windows" };
     const [mod, fileData] = await Promise.all([
       requestJson(base + "?api_key=" + encodeURIComponent(cfg.key), auth),
       requestJson(base + "/files?api_key=" + encodeURIComponent(cfg.key) + "&_limit=20&_sort=-date_added", auth).catch(() => ({ data: [] }))
