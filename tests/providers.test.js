@@ -6,7 +6,8 @@ const {
   secureUrl,
   normalizeNexus,
   normalizeModio,
-  rankLocally
+  rankLocally,
+  cors
 } = require("../lib/providers");
 
 test("cleanText strips markup and limits output", () => {
@@ -66,4 +67,18 @@ test("local ranking favors title matches and removes unrelated results", () => {
   ], "fire sword");
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0].title, "Fire Sword");
+});
+
+test("CORS allows the Tauri desktop origin but rejects unknown origins", () => {
+  const headers = {};
+  const response = { setHeader: (name, value) => { headers[name] = value; } };
+  cors({ headers: { origin: "http://tauri.localhost" } }, response);
+  assert.equal(headers["Access-Control-Allow-Origin"], "http://tauri.localhost");
+  assert.match(headers["Access-Control-Allow-Headers"], /X-Nexus-API-Key/i);
+
+  const rejected = {};
+  cors({ headers: { origin: "https://untrusted.example" } }, {
+    setHeader: (name, value) => { rejected[name] = value; }
+  });
+  assert.equal(rejected["Access-Control-Allow-Origin"], undefined);
 });
