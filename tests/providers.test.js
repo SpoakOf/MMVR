@@ -1,0 +1,69 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  cleanText,
+  safeDate,
+  secureUrl,
+  normalizeNexus,
+  normalizeModio,
+  rankLocally
+} = require("../lib/providers");
+
+test("cleanText strips markup and limits output", () => {
+  assert.equal(cleanText("<b>Hello</b>   world", 11), "Hello world");
+  assert.equal(cleanText("abcdefgh", 4), "abcd");
+});
+
+test("safeDate handles ISO dates, Unix seconds, and invalid input", () => {
+  assert.equal(safeDate("2025-03-04T10:00:00Z"), "2025-03-04");
+  assert.equal(safeDate(1741082400, true), "2025-03-04");
+  assert.equal(safeDate("not-a-date"), "");
+  assert.equal(safeDate(null), "");
+});
+
+test("secureUrl accepts HTTPS and rejects unsafe or malformed URLs", () => {
+  assert.equal(secureUrl("https://example.com/file.zip"), "https://example.com/file.zip");
+  assert.equal(secureUrl("http://example.com/file.zip"), "");
+  assert.equal(secureUrl("javascript:alert(1)"), "");
+  assert.equal(secureUrl("not a url"), "");
+});
+
+test("Nexus normalization produces stable game-scoped records", () => {
+  const mod = normalizeNexus({
+    modId: 123,
+    name: "Test Blade",
+    author: "Creator",
+    summary: "A test weapon",
+    downloads: 42,
+    updatedAt: "2025-01-02T00:00:00Z",
+    pictureUrl: "https://example.com/preview.jpg"
+  }, "bas");
+  assert.equal(mod.id, "nexus-bas-123");
+  assert.equal(mod.title, "Test Blade");
+  assert.equal(mod.category, "Weapons");
+  assert.equal(mod.date, "2025-01-02");
+  assert.equal(mod.thumbnail, "https://example.com/preview.jpg");
+});
+
+test("mod.io normalization ignores unsafe image URLs and malformed dates", () => {
+  const mod = normalizeModio({
+    id: 99,
+    name: "Test Map",
+    summary: "A custom arena",
+    date_updated: "invalid",
+    logo: { original: "javascript:alert(1)" }
+  }, "bonelab");
+  assert.equal(mod.id, "modio-bonelab-99");
+  assert.equal(mod.category, "Maps");
+  assert.equal(mod.date, "");
+  assert.equal(mod.thumbnail, "");
+});
+
+test("local ranking favors title matches and removes unrelated results", () => {
+  const ranked = rankLocally([
+    { title: "Fire Sword", description: "A weapon", downloads: 10 },
+    { title: "Forest Map", description: "A landscape", downloads: 100 }
+  ], "fire sword");
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].title, "Fire Sword");
+});
