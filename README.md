@@ -8,7 +8,8 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Black/yellow desktop interface with source, category, relevance, and sort filters.
 - Fuzzy search with typo tolerance and synonym expansion.
 - Live Nexus Mods public GraphQL search and mod.io REST search API routes.
-- Provider detail lookups with available file metadata and cautious direct-download handling.
+- Provider detail lookups with file versions, sizes, categories, primary-file labels, and cautious direct-download handling.
+- Mod detail panels identify the correct game workspace and safely handle missing update dates, versions, and descriptions.
 - mod.io requests target Windows platform for the PCVR-focused catalogue.
 - Per-browser Nexus Mods and mod.io API key settings; credentials are session-only and sent in request headers, never committed to GitHub.
 - Saved mods, bulk source-page opening, and independent per-game libraries.
