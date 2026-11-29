@@ -31,6 +31,7 @@ function distance(a,b){const row=Array.from({length:b.length+1},(_,i)=>i);for(le
 function expandedTerms(q){const terms=normalize(q).split(/\s+/).filter(Boolean),out=new Set(terms);terms.forEach(t=>(synonyms[t]||[]).forEach(x=>normalize(x).split(" ").forEach(y=>out.add(y))));return [...out]}
 function relevance(mod,q){if(!q)return 1;const original=normalize(q),terms=normalize(q).split(/\s+/).filter(Boolean),title=normalize(mod.title),author=normalize(mod.author),desc=normalize(mod.description),tags=normalize([mod.category,...mod.tags].join(" "));let score=0;for(const term of terms){let best=0;const variants=[term,...(synonyms[term]||[]).flatMap(x=>normalize(x).split(" "))];for(const v of variants){if(!v)continue;if(title===v)best=Math.max(best,1.25);else if(title.includes(v))best=Math.max(best,.98);if(tags.split(" ").includes(v))best=Math.max(best,.88);else if(tags.includes(v))best=Math.max(best,.72);if(desc.includes(v))best=Math.max(best,.48);if(author.includes(v))best=Math.max(best,.35);for(const word of title.split(" ")){if(v.length>3&&word.length>3&&distance(v,word)===1)best=Math.max(best,.65)}}score+=best}let result=score/terms.length;if(title.includes(original))result=Math.min(1.3,result+.25);return result}
 function openSettings(){
+ $("nexusApiKey").value=sessionStorage.getItem("mmvr_nexus_key")||"";
  $("modioApiKey").value=sessionStorage.getItem("mmvr_modio_key")||"";
  $("modioBasGameId").value=localStorage.getItem("mmvr_modio_bas_id")||"";
  $("modioBonelabGameId").value=localStorage.getItem("mmvr_modio_bonelab_id")||"3809";
@@ -38,12 +39,14 @@ function openSettings(){
 }
 function closeSettings(){$("settingsModal").classList.add("hidden");document.body.style.overflow=""}
 function saveSettings(){
+ sessionStorage.setItem("mmvr_nexus_key",$("nexusApiKey").value.trim());
  sessionStorage.setItem("mmvr_modio_key",$("modioApiKey").value.trim());
  localStorage.setItem("mmvr_modio_bas_id",$("modioBasGameId").value.trim());
  localStorage.setItem("mmvr_modio_bonelab_id",$("modioBonelabGameId").value.trim());
  closeSettings();liveMods=null;loadProviderHealth();showToast("Provider connections saved for this browser session.");
 }
 function clearSettings(){
+ sessionStorage.removeItem("mmvr_nexus_key");
  sessionStorage.removeItem("mmvr_modio_key");
  localStorage.removeItem("mmvr_modio_bas_id");localStorage.removeItem("mmvr_modio_bonelab_id");
  $("modioApiKey").value="";$("modioBasGameId").value="";$("modioBonelabGameId").value="";
@@ -59,7 +62,7 @@ function renderDiscover(){const items=matches();$("resultCount").textContent=ite
 function bindModActions(){document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>toggleSaved(b.dataset.save));document.querySelectorAll("[data-details]").forEach(b=>b.onclick=()=>openDetails(b.dataset.details));document.querySelectorAll("[data-select]").forEach(c=>c.onchange=()=>{c.checked?selectedIds.add(c.dataset.select):selectedIds.delete(c.dataset.select);updateSelectionInfo()})}
 function toggleSaved(id){const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);if(!mod)return;const list=saved();const exists=list.some(m=>m.id===id);writeSaved(exists?list.filter(m=>m.id!==id):[...list,mod]);showToast(exists?"Removed from saved mods":"Saved to "+GAME[activeGame].name+" library");renderCurrent()}
 function openDetails(id){const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);if(!mod)return;currentDetail=mod;$("detailSource").textContent=mod.source==="nexus"?"NEXUS MODS":"mod.io";$("detailTitle").textContent=mod.title;$("detailMeta").innerHTML='<span>By '+escapeHTML(mod.author)+'</span><span>'+escapeHTML(mod.category)+'</span><span>'+mod.downloads.toLocaleString()+(liveEnabled?' downloads':' preview downloads')+'</span><span>Updated '+new Date(mod.date+"T12:00:00").toLocaleDateString()+'</span>';$("detailDescription").textContent=mod.description;$("detailTags").innerHTML=(mod.tags||[]).map(t=>'<span class="tag">'+escapeHTML(t)+'</span>').join("");$("detailFiles").innerHTML="";if(mod.providerId&&liveEnabled)loadModDetails(mod);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod";$("detailModal").classList.remove("hidden");document.body.style.overflow="hidden";$("detailSave").onclick=()=>{toggleSaved(mod.id);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod"};$("detailOpen").onclick=()=>openSource(mod)}
-function providerHeaders(){return {"x-modio-api-key":sessionStorage.getItem("mmvr_modio_key")||"","x-modio-bas-game-id":localStorage.getItem("mmvr_modio_bas_id")||"","x-modio-bonelab-game-id":localStorage.getItem("mmvr_modio_bonelab_id")||""}}
+function providerHeaders(){return {"x-nexus-api-key":sessionStorage.getItem("mmvr_nexus_key")||"","x-modio-api-key":sessionStorage.getItem("mmvr_modio_key")||"","x-modio-bas-game-id":localStorage.getItem("mmvr_modio_bas_id")||"","x-modio-bonelab-game-id":localStorage.getItem("mmvr_modio_bonelab_id")||""}}
 async function loadModDetails(mod){
  $("detailFiles").innerHTML='<div class="file-loading">Loading provider file information…</div>';
  try{
