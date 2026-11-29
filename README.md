@@ -7,7 +7,7 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Separate Blade & Sorcery and BONELAB workspaces.
 - Black/yellow desktop interface with source, category, relevance, and sort filters.
 - Fuzzy search with typo tolerance and synonym expansion.
-- Live Nexus Mods public GraphQL search and mod.io REST search API routes.
+- Authenticated Nexus Mods GraphQL search and mod.io REST search API routes.
 - Provider detail lookups with file versions, sizes, categories, primary-file labels, and cautious direct-download handling.
 - Mod detail panels identify the correct game workspace and safely handle missing update dates, versions, and descriptions.
 - mod.io requests target Windows platform for the PCVR-focused catalogue.
@@ -19,6 +19,8 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Browser-local persistence for saved mods, collections, history, and cached file records.
 - Provider search cache (45-second per-query lifetime), request timeouts, stale-request protection, and clearer provider/API error feedback.
 - Sample cards remain clearly labelled as preview data when no provider is connected.
+- Automated Node.js tests cover provider text/date/URL normalization and relevance ranking.
+- GitHub Actions checks JavaScript syntax and runs the provider test suite on pushes and pull requests.
 
 ## Website and desktop app
 
@@ -40,7 +42,11 @@ Nexus Mods requires public-facing applications to follow its registration and ac
 
 ## Run locally
 
-Open `index.html` in a modern browser. No build step is required for this static preview.
+Open `index.html` in a modern browser for the static preview. Provider-backed search and detail routes require a serverless-function runtime; opening the HTML file directly does not run the `/api` routes.
+
+## Automated checks
+
+The repository includes a dependency-free Node.js test suite. Run `node --test` with Node.js 20 or newer. GitHub Actions also runs `node --check` against the frontend and API JavaScript files on pushes and pull requests.
 
 ## Deployment
 
