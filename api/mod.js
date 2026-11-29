@@ -1,6 +1,8 @@
-const { json, cleanText, GAME_CONFIG, modioConfig, requestJson, requestNexusGraphQL, normalizeNexus, normalizeModio, secureUrl } = require("../lib/providers");
+const { json, cors, cleanText, GAME_CONFIG, modioConfig, requestJson, requestNexusGraphQL, normalizeNexus, normalizeModio, secureUrl } = require("../lib/providers");
 
 module.exports = async function handler(req, res) {
+  cors(req, res);
+  if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
   if (req.method !== "GET") return json(res, 405, { error: "Method not allowed." });
   const game = String(req.query.game || "bas").toLowerCase();
   const source = String(req.query.source || "");
