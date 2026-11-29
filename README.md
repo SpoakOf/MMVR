@@ -10,7 +10,7 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Live Nexus Mods public GraphQL search and mod.io REST search API routes.
 - Provider detail lookups with available file metadata and cautious direct-download handling.
 - mod.io requests target Windows platform for the PCVR-focused catalogue.
-- Per-browser mod.io key and game ID settings; credentials are sent in request headers and are not committed to GitHub.
+- Per-browser Nexus Mods and mod.io API key settings; credentials are session-only and sent in request headers, never committed to GitHub.
 - Saved mods, bulk source-page opening, and independent per-game libraries.
 - Functional collections: create, assign selected saved mods, open a collection, inspect its contents, and remove members.
 - Recently viewed source history.
@@ -24,7 +24,7 @@ MMVR is being built as one shared application that can ship in two forms: a host
 
 ## Provider setup
 
-Open MMVR Settings to add a mod.io read-only API key and game IDs. The BONELAB game ID is prefilled; add the Blade & Sorcery game ID when you have confirmed it from mod.io. Nexus browsing uses the public GraphQL search route and does not require a personal API key in this build.
+Open MMVR Settings to add your own Nexus Mods API key, a mod.io read-only API key, and mod.io game IDs. The BONELAB game ID is prefilled; add the Blade & Sorcery game ID when you have confirmed it from mod.io. Nexus GraphQL requests are authenticated with the user-provided key.
 
 The API routes are:
 
@@ -32,7 +32,7 @@ The API routes are:
 - `GET /api/search?game=bas|bonelab&q=...&source=all|nexus|modio`
 - `GET /api/mod?game=bas|bonelab&source=nexus|modio&id=...`
 
-Shared provider normalization and request helpers are in `lib/providers.js`. Provider keys are not stored as shared Vercel environment variables; the mod.io key is held in browser session storage and passed only with same-origin API requests. Clear the credentials in Settings when finished.
+Shared provider normalization and request helpers are in `lib/providers.js`. Provider keys are not stored as shared Vercel environment variables; both keys are held in browser session storage and passed only with same-origin API requests. Clear the credentials in Settings when finished.
 
 Nexus Mods requires public-facing applications to follow its registration and acceptable-use requirements before wider distribution. Review the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy). mod.io API usage is documented in the [REST API introduction](https://docs.mod.io/restapi/introduction).
 
@@ -57,14 +57,15 @@ The Vercel serverless API foundation is in place:
 
 Open **Settings** inside MMVR to enter provider credentials:
 
+- Nexus Mods API key (personal key for testing/personal use).
 - mod.io read-only API key.
 - The mod.io game ID for Blade & Sorcery.
 - The mod.io game ID for BONELAB.
 
-Credentials are kept in browser `sessionStorage`; the two game IDs are kept in browser `localStorage`. The frontend sends the mod.io credential in request headers only when it calls the same-origin API routes. Nexus search and details use public GraphQL v2. The serverless functions use them for that request and do not need provider keys stored as Vercel environment variables. Clearing credentials removes the stored values.
+Credentials are kept in browser `sessionStorage`; the two game IDs are kept in browser `localStorage`. The frontend sends both provider credentials in request headers only when it calls the same-origin API routes. The serverless functions use them for that request and do not need provider keys stored as Vercel environment variables. Clearing credentials removes the stored values.
 
-Nexus browsing and mod details use the public Nexus GraphQL v2 endpoint, so no personal Nexus key is stored. Nexus Mods still requires public-facing applications to contact support for application registration; MMVR must follow the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) before a wider public release. Requests include application-identification headers. mod.io documents its API key requirements, per-game API hosts, and read-only GET access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
+Nexus browsing and mod details use the Nexus GraphQL v2 endpoint with the user-provided API key in the `apikey` request header. Personal API keys are suitable only for development/testing or personal use. Nexus Mods requires public-facing applications to contact support for application registration; MMVR must follow the [Nexus API acceptable-use policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) before a wider public release. Requests include application-identification headers. mod.io documents its API key requirements, per-game API hosts, and read-only GET access in the [REST API introduction](https://docs.mod.io/restapi/introduction).
 
-mod.io requests explicitly target the `windows` platform so the catalogue is PCVR-oriented. The BONELAB mod.io game ID is prefilled as `3809`; Blade & Sorcery game ID still needs to be supplied in Settings. Nexus live search is available automatically through GraphQL v2. mod.io results are added when a read-only API key is entered and the Blade & Sorcery game ID is supplied; BONELAB uses the prefilled ID. If the API routes are unavailable or providers return an error, MMVR keeps its sample catalogue clearly labelled as preview data.
+mod.io requests explicitly target the `windows` platform so the catalogue is PCVR-oriented. The BONELAB mod.io game ID is prefilled as `3809`; Blade & Sorcery game ID still needs to be supplied in Settings. Nexus live search is enabled after a Nexus API key is entered in Settings. mod.io results are added when a read-only API key is entered and the Blade & Sorcery game ID is supplied; BONELAB uses the prefilled ID. If the API routes are unavailable or providers return an error, MMVR keeps its sample catalogue clearly labelled as preview data.
 
 Vercel will host the frontend and API routes; provider credentials are not required as shared Vercel environment variables in this per-user credential design.
