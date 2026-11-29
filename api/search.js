@@ -1,4 +1,4 @@
-const { json, cleanText, providerStatus, nexusSearch, modioSearch, nexusConfigured, modioConfig } = require("./_lib/providers");
+const { json, cleanText, providerStatus, nexusSearch, modioSearch, nexusConfigured, modioConfig } = require("../lib/providers");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return json(res, 405, { error: "Method not allowed." });
