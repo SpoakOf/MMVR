@@ -26,3 +26,7 @@
 .collection-mod-title{flex:1;min-width:0}.collection-mod-title strong,.collection-mod-title small{display:block}.collection-mod-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .library-toolbar button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:700px){.library-toolbar{flex-wrap:wrap}.collection-target{max-width:100%;flex:1}}
+
+.download-item{align-items:center}
+.download-item .collection-mod-title small{line-height:1.55}
+.download-item .details-button{white-space:nowrap}
