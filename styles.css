@@ -328,3 +328,6 @@ body[data-theme="purple"] .rail-feature{background:linear-gradient(155deg,#38265
 .scan-warning{background:#8b45231c;border:1px solid #d17b4b55;color:#ffc0a9}
 .scan-safe{background:#3a8d5a18;border:1px solid #65b98740;color:#9edbb1}
 .scan-warning small{color:inherit;opacity:.8;margin-top:3px}
+
+#archivePathInput{min-width:0;flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--text);font:inherit}
+#archiveInspectionResults{display:grid;gap:8px;margin-top:14px}
