@@ -89,7 +89,50 @@ async function detectDesktopGames(){const invoke=desktopInvoke();if(!invoke)retu
 async function scanDesktopMods(){const invoke=desktopInvoke(),path=$("scanFolderChoice").value;if(!invoke||!path)return showToast("Choose a detected folder in the Windows desktop app.");try{const result=await invoke("scan_mod_folder",{path});const entries=result.entries||[];const dllOwners=new Map();entries.forEach(e=>(e.dllFiles||[]).forEach(file=>{const key=file.toLowerCase();dllOwners.set(key,[...(dllOwners.get(key)||[]),e.name])}));const collisions=[...dllOwners.entries()].filter(([,owners])=>owners.length>1);const totalFiles=entries.reduce((n,e)=>n+(e.fileCount||0),0);const totalBytes=entries.reduce((n,e)=>n+(e.totalBytes||e.sizeBytes||0),0);$("folderScanResults").innerHTML='<div class="scan-result-head"><strong>'+entries.length+' items · '+totalFiles+' files · '+formatBytes(totalBytes)+'</strong><small>'+escapeHTML(result.path)+'</small></div>'+(collisions.length?'<div class="scan-warning"><b>'+collisions.length+' possible DLL name conflicts</b><small>Shared filenames can indicate load-order or overwrite conflicts; this scan does not prove the mods are incompatible.</small></div>':'<div class="scan-safe">No repeated DLL filenames detected between scanned folders.</div>')+entries.map(e=>{const own=(e.dllFiles||[]).filter(f=>(dllOwners.get(f.toLowerCase())||[]).length>1);const label=e.packageArchive?"MOD ARCHIVE":e.containsManifest?"MANIFEST FOUND":e.looksLikeMod?"FOLDER CONTENTS":"OTHER FILE";const details=[e.manifestName,e.manifestVersion?"v"+e.manifestVersion:null,e.manifestAuthor?"by "+e.manifestAuthor:null].filter(Boolean).join(" · ");return '<div class="scan-entry"><span>'+(e.isDirectory?"📁":e.packageArchive?"📦":"📄")+'</span><strong>'+escapeHTML(e.manifestName||e.name)+'<small>'+escapeHTML(label)+(details?" · "+escapeHTML(details):"")+(e.isDirectory?" · "+e.fileCount+" files · "+formatBytes(e.totalBytes||0):" · "+formatBytes(e.sizeBytes))+(e.dllFiles?.length?" · "+e.dllFiles.length+" DLLs":"")+'</small></strong>'+(own.length?'<span class="duplicate-flag">'+own.length+' DLL COLLISION(S)</span>':'')+'</div>'}).join("")}catch(error){showToast("Scan failed: "+String(error))}}
 
 function setPage(p){if(activePage==="collections"&&p!=="collections")activeCollectionId=null;activePage=p;document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("discoverView").classList.toggle("hidden",p!=="discover");$("libraryView").classList.toggle("hidden",p==="discover"||p==="pcvr");$("pcvrView").classList.toggle("hidden",p!=="pcvr");if(p!=="discover"&&p!=="pcvr")renderLibrary();if(p==="pcvr")checkDesktopRuntime()}
-function matches(){let items=liveEnabled?(liveMods||[]):demoMods.filter(m=>m.game===activeGame);if(activeSource!=="all")items=items.filter(m=>m.source===activeSource);const version=$("gameVersionFilter").value,status=$("compatibilityFilter").value;items=items.filter(m=>{const state=compatibilityState(m);if(version==="unknown"&&!state.unknown)return false;if(version!=="all"&&version!=="unknown"&&!state.versions.includes(version))return false;if(status==="mentioned"&&state.unknown)return false;if(status==="unknown"&&!state.unknown)return false;if(status==="mismatch"&&!state.mismatch)return false;if(status==="stale"&&!state.stale)return false;return true});const cat=$("categoryFilter").value;if(cat!=="all")items=items.filter(m=>m.category===cat);if($("savedOnly").checked){const ids=new Set(saved().map(x=>x.id));items=items.filter(m=>ids.has(m.id))}items=items.map(m=>({...m,score:relevance(m,searchTerm)}));const min=Number($("matchFilter").value);items=items.filter(m=>!searchTerm||m.score>=min);const sort=$("sortFilter").value;items.sort((a,b)=>sort==="popular"?b.downloads-a.downloads:sort==="newest"?b.date.localeCompare(a.date):sort==="title"?a.title.localeCompare(b.title):b.score-a.score);return items}
+function matches(){
+ let items=liveEnabled?(Array.isArray(liveMods)?liveMods:[]):demoMods.filter(m=>m.game===activeGame);
+ const normalizeValue=value=>String(value||"").toLowerCase().trim().replace(/&/g,"and").replace(/[^a-z0-9]+/g," ");
+ if(activeSource!=="all")items=items.filter(m=>String(m.source||"").toLowerCase()===activeSource);
+ const category=$("categoryFilter").value;
+ if(category!=="all"){
+  const wanted=normalizeValue(category);
+  const aliases={
+   "characters":["character","characters","avatar","avatars","npc","skin"],
+   "weapons":["weapon","weapons","sword","gun","firearm","blade"],
+   "maps":["map","maps","level","levels","environment","arena"],
+   "frameworks":["framework","frameworks","dependency","dependencies","api","library","loader"],
+   "visuals":["visual","visuals","graphics","texture","textures","lighting","shader"],
+   "gameplay":["gameplay","physics","movement","combat","mechanic"]
+  }[wanted]||[wanted];
+  items=items.filter(m=>{
+   const haystack=normalizeValue([m.category,m.title,m.description,...(m.tags||[])].join(" "));
+   return aliases.some(alias=>haystack.split(" ").includes(alias));
+  });
+ }
+ const version=$("gameVersionFilter").value,status=$("compatibilityFilter").value;
+ items=items.filter(m=>{
+  const state=compatibilityState(m);
+  if(version==="unknown"&&!state.unknown)return false;
+  if(version!=="all"&&version!=="unknown"&&!state.versions.includes(version))return false;
+  if(status==="mentioned"&&state.unknown)return false;
+  if(status==="unknown"&&!state.unknown)return false;
+  if(status==="mismatch"&&!state.mismatch)return false;
+  if(status==="stale"&&!state.stale)return false;
+  return true;
+ });
+ if($("savedOnly").checked){const ids=new Set(saved().map(x=>x.id));items=items.filter(m=>ids.has(m.id))}
+ items=items.map(m=>({...m,score:relevance(m,searchTerm)}));
+ const minimum=Number($("matchFilter").value)||0;
+ if(searchTerm.trim())items=items.filter(m=>m.score>=minimum);
+ const sort=$("sortFilter").value;
+ items.sort((a,b)=>{
+  if(sort==="popular")return Number(b.downloads||0)-Number(a.downloads||0);
+  if(sort==="newest")return String(b.date||"").localeCompare(String(a.date||""));
+  if(sort==="title")return String(a.title||"").localeCompare(String(b.title||""));
+  return Number(b.score||0)-Number(a.score||0)||Number(b.downloads||0)-Number(a.downloads||0);
+ });
+ return items;
+}
 function gameVersionInfo(mod){
  const description=String(mod.description||""),tags=(mod.tags||[]).map(String),found=new Set();
  if((mod.game||activeGame)==="bas"){
@@ -296,6 +339,38 @@ async function runLiveSearch(){
  }
 }
 function scheduleLiveSearch(){clearTimeout(searchTimer);if(liveEnabled)searchTimer=setTimeout(runLiveSearch,450)}
+async function downloadSavedMods(selectedOnly=false){
+ const all=saved();
+ const list=selectedOnly?all.filter(m=>selectedIds.has(m.id)):all;
+ if(!list.length)return showToast(selectedOnly?"Select at least one saved mod first.":"Your saved library is empty.");
+ const button=$(selectedOnly?"downloadSelected":"downloadAll");
+ const original=button?.textContent;
+ if(button){button.disabled=true;button.textContent="PREPARING…"}
+ let direct=0,fallback=0,failed=0;
+ try{
+  for(let i=0;i<list.length;i++){
+   const mod=list[i];
+   try{
+    const params=new URLSearchParams({game:mod.game||activeGame,source:mod.source,id:String(mod.providerId||"")});
+    if(!mod.providerId)throw new Error("Missing provider ID");
+    const response=await fetch(apiUrl("/api/mod?")+params.toString(),{headers:providerHeaders(),signal:AbortSignal.timeout(18000)});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"File lookup failed");
+    const files=Array.isArray(data.files)?data.files:[];
+    const file=files.find(x=>x.primary&&x.download?.status==="direct"&&/^https:\/\//i.test(x.download.url||""))
+      ||files.find(x=>x.download?.status==="direct"&&/^https:\/\//i.test(x.download.url||""));
+    const target=file?.download?.url||mod.url;
+    if(!target)throw new Error("No download or source URL");
+    const link=document.createElement("a");link.href=target;link.target="_blank";link.rel="noopener noreferrer";
+    if(file?.name)link.download=file.name;
+    document.body.appendChild(link);link.click();link.remove();
+    if(file)direct++;else fallback++;
+   }catch(error){failed++;console.warn("MMVR batch download:",mod.title,error)}
+   if(i<list.length-1)await new Promise(resolve=>setTimeout(resolve,650));
+  }
+  showToast("Batch finished: "+direct+" direct download(s), "+fallback+" provider page(s), "+failed+" failed.");
+ }finally{if(button){button.disabled=false;button.textContent=original|| (selectedOnly?"Download selected":"Download all")}}
+}
 function bulkOpen(){const list=saved().filter(m=>selectedIds.size===0||selectedIds.has(m.id));if(!list.length)return showToast("There are no saved mod links to open.");if(list.length>1&&!confirm("Open "+list.length+" source pages in separate tabs? Your browser may block multiple pop-ups."))return;let opened=0;list.forEach((m,i)=>setTimeout(()=>{const w=window.open(m.url,"_blank","noopener,noreferrer");if(w)opened++},i*220));showToast("Opening "+list.length+" saved source pages")}
 function exportLibrary(){
  const payload={format:"MMVR_LIBRARY_BACKUP",version:1,exportedAt:new Date().toISOString(),installed:installedMods,saved:{bas:readObj("mmvr_saved_bas",[]),bonelab:readObj("mmvr_saved_bonelab",[])},collections:readObj("mmvr_collections_v2",{}),history:readObj("mmvr_history_v2",[]),downloads:readObj("mmvr_download_cache_v1",[]).map(item=>({...item,downloadUrl:"",status:"provider_page"}))};
@@ -346,7 +421,7 @@ function recordSearch(q){if(!q.trim())return;const item={q,game:activeGame,at:ne
 function renderSuggestions(){const box=$("suggestions");const q=searchTerm.trim();if(q.length<2){box.classList.add("hidden");return}const hints=[q,...(synonyms[normalize(q)]||[])].slice(0,5);box.innerHTML=hints.map(x=>'<button class="suggestion" data-suggest="'+escapeHTML(x)+'">Search for <b>'+escapeHTML(x)+'</b></button>').join("");box.classList.remove("hidden");box.querySelectorAll("[data-suggest]").forEach(b=>b.onclick=()=>{$("globalSearch").value=b.dataset.suggest;searchTerm=b.dataset.suggest;box.classList.add("hidden");recordSearch(searchTerm);setPage("discover");renderDiscover()})}
 document.querySelectorAll("[data-game]").forEach(b=>b.addEventListener("click",()=>setGame(b.dataset.game)));document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));document.querySelectorAll("[data-source]").forEach(b=>b.addEventListener("click",()=>{activeSource=b.dataset.source;document.querySelectorAll("[data-source]").forEach(x=>x.classList.toggle("active",x===b));if(liveEnabled)runLiveSearch();else renderDiscover()}));
 $("globalSearch").addEventListener("input",e=>{searchTerm=e.target.value;renderSuggestions();if(activePage!=="discover")setPage("discover");renderDiscover();scheduleLiveSearch()});$("globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){recordSearch(searchTerm);$("suggestions").classList.add("hidden");renderDiscover()}if(e.key==="Escape")$("suggestions").classList.add("hidden")});document.addEventListener("click",e=>{if(!e.target.closest(".global-search-wrap"))$("suggestions").classList.add("hidden")});document.addEventListener("keydown",e=>{if(e.key==="/"&&document.activeElement.tagName!=="INPUT"&&document.activeElement.tagName!=="TEXTAREA"){e.preventDefault();$("globalSearch").focus()}if(e.key==="Escape"){closeDetails();closeSettings()}});
-["categoryFilter","sortFilter","matchFilter","savedOnly","gameVersionFilter","targetVersionFilter","compatibilityFilter"].forEach(id=>$(id).addEventListener("change",renderDiscover));$("clearFilters").onclick=()=>{activeSource="all";$("categoryFilter").value="all";$("sortFilter").value="relevance";$("matchFilter").value="0";$("savedOnly").checked=false;$("gameVersionFilter").value="all";$("targetVersionFilter").value="none";$("compatibilityFilter").value="all";document.querySelectorAll("[data-source]").forEach(b=>b.classList.toggle("active",b.dataset.source==="all"));renderDiscover()};$("heroBrowse").onclick=()=>{$("globalSearch").focus();window.scrollTo({top:0,behavior:"smooth"})};$("heroSaved").onclick=()=>setPage("saved");$("selectAll").onclick=()=>{saved().forEach(m=>selectedIds.add(m.id));renderLibrary()};$("clearSelection").onclick=()=>{selectedIds.clear();renderLibrary()};$("openSelected").onclick=bulkOpen;$("createCollection").onclick=()=>{const name=$("collectionName").value.trim();if(!name)return showToast("Enter a collection name first.");collections[activeGame]=collections[activeGame]||[];if(collections[activeGame].some(c=>c.name.toLowerCase()===name.toLowerCase()))return showToast("A collection with that name already exists.");collections[activeGame].push({id:"col-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),name,ids:[]});localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));$("collectionName").value="";renderLibrary();showToast("Collection created")};$("addToCollection").onclick=()=>{const id=$("targetCollection").value;if(!id)return showToast("Choose a collection first.");const c=(collections[activeGame]||[]).find(x=>x.id===id);if(!c)return;const valid=new Set(saved().map(m=>m.id));const additions=[...selectedIds].filter(x=>valid.has(x)&&!c.ids.includes(x));c.ids.push(...additions);localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));selectedIds.clear();showToast(additions.length+" mod(s) added to collection");renderLibrary()};$("exportLibrary").onclick=exportLibrary;$("importLibrary").onclick=()=>$("importLibraryFile").click();$("importLibraryFile").onchange=e=>{importLibraryFile(e.target.files?.[0]);e.target.value=""};$("settingsButton").onclick=openSettings;$("settingsSave").onclick=saveSettings;$("settingsClear").onclick=clearSettings;$("settingsCancel").onclick=closeSettings;$("settingsClose").onclick=closeSettings;document.querySelectorAll("[data-close-settings]").forEach(b=>b.onclick=closeSettings);document.querySelectorAll("[data-close-modal]").forEach(b=>b.onclick=closeDetails);$("detailModal").addEventListener("click",e=>{if(e.target.classList.contains("modal-backdrop"))closeDetails()});document.addEventListener("keydown",e=>{if(e.key==="Enter"&&document.activeElement===$("collectionName"))$("createCollection").click()});
+["categoryFilter","sortFilter","matchFilter","savedOnly","gameVersionFilter","targetVersionFilter","compatibilityFilter"].forEach(id=>$(id).addEventListener("change",renderDiscover));$("clearFilters").onclick=()=>{activeSource="all";$("categoryFilter").value="all";$("sortFilter").value="relevance";$("matchFilter").value="0";$("savedOnly").checked=false;$("gameVersionFilter").value="all";$("targetVersionFilter").value="none";$("compatibilityFilter").value="all";document.querySelectorAll("[data-source]").forEach(b=>b.classList.toggle("active",b.dataset.source==="all"));renderDiscover()};$("heroBrowse").onclick=()=>{$("globalSearch").focus();window.scrollTo({top:0,behavior:"smooth"})};$("heroSaved").onclick=()=>setPage("saved");$("selectAll").onclick=()=>{saved().forEach(m=>selectedIds.add(m.id));renderLibrary()};$("clearSelection").onclick=()=>{selectedIds.clear();renderLibrary()};$("openSelected").onclick=bulkOpen;$("downloadSelected").onclick=()=>downloadSavedMods(true);$("downloadAll").onclick=()=>downloadSavedMods(false);$("createCollection").onclick=()=>{const name=$("collectionName").value.trim();if(!name)return showToast("Enter a collection name first.");collections[activeGame]=collections[activeGame]||[];if(collections[activeGame].some(c=>c.name.toLowerCase()===name.toLowerCase()))return showToast("A collection with that name already exists.");collections[activeGame].push({id:"col-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),name,ids:[]});localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));$("collectionName").value="";renderLibrary();showToast("Collection created")};$("addToCollection").onclick=()=>{const id=$("targetCollection").value;if(!id)return showToast("Choose a collection first.");const c=(collections[activeGame]||[]).find(x=>x.id===id);if(!c)return;const valid=new Set(saved().map(m=>m.id));const additions=[...selectedIds].filter(x=>valid.has(x)&&!c.ids.includes(x));c.ids.push(...additions);localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));selectedIds.clear();showToast(additions.length+" mod(s) added to collection");renderLibrary()};$("exportLibrary").onclick=exportLibrary;$("importLibrary").onclick=()=>$("importLibraryFile").click();$("importLibraryFile").onchange=e=>{importLibraryFile(e.target.files?.[0]);e.target.value=""};$("settingsButton").onclick=openSettings;$("settingsSave").onclick=saveSettings;$("settingsClear").onclick=clearSettings;$("settingsCancel").onclick=closeSettings;$("settingsClose").onclick=closeSettings;document.querySelectorAll("[data-close-settings]").forEach(b=>b.onclick=closeSettings);document.querySelectorAll("[data-close-modal]").forEach(b=>b.onclick=closeDetails);$("detailModal").addEventListener("click",e=>{if(e.target.classList.contains("modal-backdrop"))closeDetails()});document.addEventListener("keydown",e=>{if(e.key==="Enter"&&document.activeElement===$("collectionName"))$("createCollection").click()});
 document.querySelectorAll("[data-theme-choice]").forEach(button=>button.addEventListener("click",()=>applyTheme(button.dataset.themeChoice,true)));
 $("detectGames").onclick=detectDesktopGames;$("scanModFolder").onclick=scanDesktopMods;checkDesktopRuntime();
 applyTheme(localStorage.getItem(THEME_KEY)||"purple");
