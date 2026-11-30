@@ -7,7 +7,7 @@ struct GameLocation { game: String, detected: bool, path: Option<String>, mods_p
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ScannedEntry { name: String, path: String, is_directory: bool, size_bytes: u64 }
+struct ScannedEntry { name: String, path: String, is_directory: bool, size_bytes: u64, file_count: u64, contains_manifest: bool, package_archive: bool, looks_like_mod: bool }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +51,25 @@ fn detect_game_locations() -> Vec<GameLocation> {
     ]
 }
 
+fn inspect_tree(path: &Path, depth: usize, file_count: &mut u64, contains_manifest: &mut bool) {
+    if depth >= 6 || *file_count >= 5000 { return; }
+    let Ok(children) = fs::read_dir(path) else { return; };
+    for child in children.flatten() {
+        if *file_count >= 5000 { break; }
+        let child_path = child.path();
+        let name = child.file_name().to_string_lossy().to_ascii_lowercase();
+        if matches!(name.as_str(), "manifest.json" | "mod.json" | "manifest.xml" | "about.xml") {
+            *contains_manifest = true;
+        }
+        let Ok(metadata) = child.metadata() else { continue; };
+        if metadata.is_file() {
+            *file_count += 1;
+        } else if metadata.is_dir() {
+            inspect_tree(&child_path, depth + 1, file_count, contains_manifest);
+        }
+    }
+}
+
 #[tauri::command]
 fn scan_mod_folder(path: String) -> Result<FolderScan, String> {
     let folder = PathBuf::from(path.trim());
@@ -64,9 +83,28 @@ fn scan_mod_folder(path: String) -> Result<FolderScan, String> {
         let item = item.map_err(|e| format!("Cannot read folder entry: {e}"))?;
         let path = item.path();
         let metadata = item.metadata().map_err(|e| format!("Cannot read file metadata: {e}"))?;
-        entries.push(ScannedEntry { name: item.file_name().to_string_lossy().into_owned(), path: path.display().to_string(), is_directory: metadata.is_dir(), size_bytes: if metadata.is_file() { metadata.len() } else { 0 } });
+        let is_directory = metadata.is_dir();
+        let mut file_count = if metadata.is_file() { 1 } else { 0 };
+        let mut contains_manifest = false;
+        if is_directory {
+            inspect_tree(&path, 0, &mut file_count, &mut contains_manifest);
+        }
+        let extension = path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+        let package_archive = !is_directory && matches!(extension.as_str(), "zip" | "7z" | "rar");
+        let looks_like_mod = is_directory && (contains_manifest || file_count > 0);
+        entries.push(ScannedEntry {
+            name: item.file_name().to_string_lossy().into_owned(),
+            path: path.display().to_string(),
+            is_directory,
+            size_bytes: if metadata.is_file() { metadata.len() } else { 0 },
+            file_count,
+            contains_manifest,
+            package_archive,
+            looks_like_mod,
+        });
     }
     entries.sort_by_key(|entry| entry.name.to_lowercase());
+
     Ok(FolderScan { path: folder.display().to_string(), exists: true, entries, warning: None })
 }
 
