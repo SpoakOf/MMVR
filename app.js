@@ -84,6 +84,13 @@ function setGame(g){activeCollectionId=null;activeGame=g;liveMods=null;providerE
 
 let detectedGameLocations=[];
 function desktopInvoke(){return window.__TAURI__?.core?.invoke||null}
+async function openExternalUrl(url){
+ if(!/^https:\/\//i.test(String(url||"")))throw new Error("Only secure HTTPS links can be opened.");
+ const invoke=desktopInvoke();
+ if(invoke)return invoke("open_external_url",{url});
+ const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";
+ document.body.appendChild(link);link.click();link.remove();
+}
 function checkDesktopRuntime(){const invoke=desktopInvoke();$("desktopRuntimeStatus").textContent=invoke?"MMVR Desktop runtime connected":"Desktop-only feature — open the Windows app to use this panel";$("detectGames").disabled=!invoke;$("scanModFolder").disabled=!invoke}
 async function detectDesktopGames(){const invoke=desktopInvoke();if(!invoke)return showToast("Game detection is available in the Windows desktop app.");$("detectGames").disabled=true;try{detectedGameLocations=await invoke("detect_game_locations");$("gameDetectionResults").innerHTML=detectedGameLocations.map(g=>'<article class="pcvr-game-card"><strong>'+escapeHTML(g.game==="bas"?"Blade & Sorcery":"BONELAB")+'</strong><p>'+escapeHTML(g.path||"Game folder not found")+'</p><small>'+escapeHTML(g.modsPath||"No standard Mods folder detected")+'</small></article>').join("");$("scanFolderChoice").innerHTML='<option value="">Choose a detected folder…</option>'+detectedGameLocations.filter(g=>g.modsPath).map(g=>'<option value="'+escapeHTML(g.modsPath)+'">'+escapeHTML(g.game)+" — Mods</option>").join("");}catch(error){showToast("Detection failed: "+String(error))}finally{$("detectGames").disabled=false}}
 async function scanDesktopMods(){const invoke=desktopInvoke(),path=$("scanFolderChoice").value;if(!invoke||!path)return showToast("Choose a detected folder in the Windows desktop app.");try{const result=await invoke("scan_mod_folder",{path});const entries=result.entries||[];const dllOwners=new Map();entries.forEach(e=>(e.dllFiles||[]).forEach(file=>{const key=file.toLowerCase();dllOwners.set(key,[...(dllOwners.get(key)||[]),e.name])}));const collisions=[...dllOwners.entries()].filter(([,owners])=>owners.length>1);const totalFiles=entries.reduce((n,e)=>n+(e.fileCount||0),0);const totalBytes=entries.reduce((n,e)=>n+(e.totalBytes||e.sizeBytes||0),0);$("folderScanResults").innerHTML='<div class="scan-result-head"><strong>'+entries.length+' items · '+totalFiles+' files · '+formatBytes(totalBytes)+'</strong><small>'+escapeHTML(result.path)+'</small></div>'+(collisions.length?'<div class="scan-warning"><b>'+collisions.length+' possible DLL name conflicts</b><small>Shared filenames can indicate load-order or overwrite conflicts; this scan does not prove the mods are incompatible.</small></div>':'<div class="scan-safe">No repeated DLL filenames detected between scanned folders.</div>')+entries.map(e=>{const own=(e.dllFiles||[]).filter(f=>(dllOwners.get(f.toLowerCase())||[]).length>1);const label=e.packageArchive?"MOD ARCHIVE":e.containsManifest?"MANIFEST FOUND":e.looksLikeMod?"FOLDER CONTENTS":"OTHER FILE";const details=[e.manifestName,e.manifestVersion?"v"+e.manifestVersion:null,e.manifestAuthor?"by "+e.manifestAuthor:null].filter(Boolean).join(" · ");return '<div class="scan-entry"><span>'+(e.isDirectory?"📁":e.packageArchive?"📦":"📄")+'</span><strong>'+escapeHTML(e.manifestName||e.name)+'<small>'+escapeHTML(label)+(details?" · "+escapeHTML(details):"")+(e.isDirectory?" · "+e.fileCount+" files · "+formatBytes(e.totalBytes||0):" · "+formatBytes(e.sizeBytes))+(e.dllFiles?.length?" · "+e.dllFiles.length+" DLLs":"")+'</small></strong>'+(own.length?'<span class="duplicate-flag">'+own.length+' DLL COLLISION(S)</span>':'')+'</div>'}).join("")}catch(error){showToast("Scan failed: "+String(error))}}
@@ -258,7 +265,7 @@ async function refreshDownloadRecord(item){
  }
  function formatBytes(value){if(!value)return "Size not provided";const units=["B","KB","MB","GB"];let n=value,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(i?1:0)+" "+units[i]}
 function closeDetails(){$("detailModal").classList.add("hidden");document.body.style.overflow=""}
-function openSource(mod){if(!mod?.url)return showToast("No source page is available for this entry.");const now=new Date().toISOString();history.unshift({id:mod.id,title:mod.title,game:activeGame,source:mod.source,url:mod.url,at:now});history=history.slice(0,80);localStorage.setItem("mmvr_history_v2",JSON.stringify(history));window.open(mod.url,"_blank","noopener,noreferrer")}
+function openSource(mod){if(!mod?.url)return showToast("No source page is available for this entry.");const now=new Date().toISOString();history.unshift({id:mod.id,title:mod.title,game:activeGame,source:mod.source,url:mod.url,at:now});history=history.slice(0,80);localStorage.setItem("mmvr_history_v2",JSON.stringify(history));openExternalUrl(mod.url).catch(error=>showToast(error.message||"Could not open source page."))}
 function renderLibrary(){
  const names={installed:["LOCAL LOADOUT","Installed mods","Track the mods you have installed in your local game folder."],saved:["SAVED LIBRARY","Saved mods","Your bookmarked mods for "+GAME[activeGame].name+"."],collections:["MOD ORGANIZATION","Collections","Group saved mods into separate loadouts and projects."],history:["YOUR ACTIVITY","Recently viewed","Source pages you've opened from this game workspace."],downloads:["DOWNLOAD CENTER","Download links","A central place for verified file links and download details."]};
  const [eyebrow,title,desc]=names[activePage];$("libraryEyebrow").textContent=eyebrow;$("libraryTitle").textContent=activeCollectionId&&activePage==="collections"?"Collection contents":title;$("libraryDescription").textContent=activeCollectionId&&activePage==="collections"?"Manage the saved mods inside this collection.":desc;
@@ -361,9 +368,7 @@ async function downloadSavedMods(selectedOnly=false){
       ||files.find(x=>x.download?.status==="direct"&&/^https:\/\//i.test(x.download.url||""));
     const target=file?.download?.url||mod.url;
     if(!target)throw new Error("No download or source URL");
-    const link=document.createElement("a");link.href=target;link.target="_blank";link.rel="noopener noreferrer";
-    if(file?.name)link.download=file.name;
-    document.body.appendChild(link);link.click();link.remove();
+    await openExternalUrl(target);
     if(file)direct++;else fallback++;
    }catch(error){failed++;console.warn("MMVR batch download:",mod.title,error)}
    if(i<list.length-1)await new Promise(resolve=>setTimeout(resolve,650));
