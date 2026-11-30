@@ -389,12 +389,18 @@ async function runLiveSearch(){
   if(!r.ok)throw new Error(d.error||"Search request failed (HTTP "+r.status+").");
   liveMods=Array.isArray(d.results)?d.results:[];
   providerErrors=d.errors||{};
+  if(liveMods.length===0&&Object.keys(providerErrors).length){
+   liveEnabled=false;
+   liveMods=null;
+   renderDiscover();
+   return;
+  }
   searchCache.set(cacheKey,{at:Date.now(),results:liveMods,errors:providerErrors});
   if(searchCache.size>30){const oldest=searchCache.keys().next().value;searchCache.delete(oldest)}
   renderDiscover();
  }catch(e){
   if(serial!==requestSerial)return;
-  liveMods=[];providerErrors={api:e.name==="TimeoutError"?"The provider request timed out. Try again.":e.message};renderDiscover();
+  liveMods=null;liveEnabled=false;providerErrors={api:e.name==="TimeoutError"?"The provider request timed out. Showing the preview catalogue while the live source is unavailable.":e.message+" Showing the preview catalogue while the live source is unavailable."};renderDiscover();
  }
 }
 function scheduleLiveSearch(){clearTimeout(searchTimer);if(liveEnabled)searchTimer=setTimeout(runLiveSearch,450)}
