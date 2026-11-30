@@ -7,7 +7,7 @@ struct GameLocation { game: String, detected: bool, path: Option<String>, mods_p
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ScannedEntry { name: String, path: String, is_directory: bool, size_bytes: u64, file_count: u64, contains_manifest: bool, package_archive: bool, looks_like_mod: bool }
+struct ScannedEntry { name: String, path: String, is_directory: bool, size_bytes: u64, total_bytes: u64, file_count: u64, dll_files: Vec<String>, contains_manifest: bool, manifest_name: Option<String>, manifest_version: Option<String>, manifest_author: Option<String>, package_archive: bool, looks_like_mod: bool }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,21 +51,37 @@ fn detect_game_locations() -> Vec<GameLocation> {
     ]
 }
 
-fn inspect_tree(path: &Path, depth: usize, file_count: &mut u64, contains_manifest: &mut bool) {
+fn inspect_tree(path: &Path, depth: usize, file_count: &mut u64, total_bytes: &mut u64, dll_files: &mut Vec<String>, contains_manifest: &mut bool, manifest_name: &mut Option<String>, manifest_version: &mut Option<String>, manifest_author: &mut Option<String>) {
     if depth >= 6 || *file_count >= 5000 { return; }
     let Ok(children) = fs::read_dir(path) else { return; };
     for child in children.flatten() {
         if *file_count >= 5000 { break; }
         let child_path = child.path();
-        let name = child.file_name().to_string_lossy().to_ascii_lowercase();
-        if matches!(name.as_str(), "manifest.json" | "mod.json" | "manifest.xml" | "about.xml") {
+        let Ok(metadata) = fs::symlink_metadata(&child_path) else { continue; };
+        if metadata.file_type().is_symlink() { continue; }
+        let name = child.file_name().to_string_lossy().to_string();
+        let lower = name.to_ascii_lowercase();
+        if matches!(lower.as_str(), "manifest.json" | "mod.json" | "manifest.xml" | "about.xml") {
             *contains_manifest = true;
+            if manifest_name.is_none() && lower.ends_with(".json") {
+                if let Ok(text) = fs::read_to_string(&child_path) {
+                    if text.len() <= 131072 {
+                        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
+                            let pick = |keys: &[&str]| keys.iter().find_map(|key| value.get(*key).and_then(|v| v.as_str()).map(str::to_owned));
+                            *manifest_name = pick(&["name", "title", "modName"]);
+                            *manifest_version = pick(&["version", "modVersion"]);
+                            *manifest_author = pick(&["author", "authorName", "creator"]);
+                        }
+                    }
+                }
+            }
         }
-        let Ok(metadata) = child.metadata() else { continue; };
         if metadata.is_file() {
             *file_count += 1;
+            *total_bytes = (*total_bytes).saturating_add(metadata.len());
+            if lower.ends_with(".dll") { dll_files.push(name); }
         } else if metadata.is_dir() {
-            inspect_tree(&child_path, depth + 1, file_count, contains_manifest);
+            inspect_tree(&child_path, depth + 1, file_count, total_bytes, dll_files, contains_manifest, manifest_name, manifest_version, manifest_author);
         }
     }
 }
@@ -82,25 +98,26 @@ fn scan_mod_folder(path: String) -> Result<FolderScan, String> {
     for item in fs::read_dir(&folder).map_err(|e| format!("Cannot read folder: {e}"))? {
         let item = item.map_err(|e| format!("Cannot read folder entry: {e}"))?;
         let path = item.path();
-        let metadata = item.metadata().map_err(|e| format!("Cannot read file metadata: {e}"))?;
+        let metadata = fs::symlink_metadata(&path).map_err(|e| format!("Cannot read file metadata: {e}"))?;
+        if metadata.file_type().is_symlink() { continue; }
         let is_directory = metadata.is_dir();
         let mut file_count = if metadata.is_file() { 1 } else { 0 };
+        let mut total_bytes = if metadata.is_file() { metadata.len() } else { 0 };
+        let mut dll_files = Vec::new();
         let mut contains_manifest = false;
+        let mut manifest_name = None;
+        let mut manifest_version = None;
+        let mut manifest_author = None;
         if is_directory {
-            inspect_tree(&path, 0, &mut file_count, &mut contains_manifest);
+            inspect_tree(&path, 0, &mut file_count, &mut total_bytes, &mut dll_files, &mut contains_manifest, &mut manifest_name, &mut manifest_version, &mut manifest_author);
         }
         let extension = path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
         let package_archive = !is_directory && matches!(extension.as_str(), "zip" | "7z" | "rar");
         let looks_like_mod = is_directory && (contains_manifest || file_count > 0);
         entries.push(ScannedEntry {
-            name: item.file_name().to_string_lossy().into_owned(),
-            path: path.display().to_string(),
-            is_directory,
-            size_bytes: if metadata.is_file() { metadata.len() } else { 0 },
-            file_count,
-            contains_manifest,
-            package_archive,
-            looks_like_mod,
+            name: item.file_name().to_string_lossy().into_owned(), path: path.display().to_string(), is_directory,
+            size_bytes: if metadata.is_file() { metadata.len() } else { 0 }, total_bytes, file_count, dll_files,
+            contains_manifest, manifest_name, manifest_version, manifest_author, package_archive, looks_like_mod,
         });
     }
     entries.sort_by_key(|entry| entry.name.to_lowercase());
