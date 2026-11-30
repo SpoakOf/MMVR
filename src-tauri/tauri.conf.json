@@ -20,7 +20,8 @@
     ],
     "security": {
       "csp": "default-src 'self' asset: http://asset.localhost https://asset.localhost; img-src 'self' asset: http://asset.localhost https://asset.localhost data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://mmvr-eight.vercel.app https://api.nexusmods.com https://api.mod.io https://*.mod.io"
-    }
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
