@@ -281,3 +281,10 @@ body[data-theme="purple"] .rail-feature{background:linear-gradient(155deg,#38265
 @media(max-width:1320px){.app-layout{grid-template-columns:205px minmax(0,1fr)}.dashboard-rail{display:none}}
 @media(max-width:850px){.app-shell{padding:8px}.topbar{top:5px;margin-bottom:10px;border-radius:17px;padding:0 13px}.app-layout{display:block}.sidebar{position:relative;top:auto;height:auto;min-height:0;overflow:visible;margin-bottom:12px;padding:12px;border-radius:18px}.sidebar-bottom{display:none}.game-switch{margin-bottom:12px}.side-label{display:none}.side-nav{display:flex;overflow-x:auto;gap:5px}.nav-link{white-space:nowrap;width:auto;flex:none;padding:0 12px}.main-content{padding:5px 0 20px}.hero-panel{min-height:250px;padding:23px 20px}.hero-art{right:2%;opacity:.42}.hero-copy{max-width:78%}.stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.app-shell{padding:6px}.topbar{height:auto;min-height:64px;flex-wrap:wrap;gap:8px;padding:10px}.brand{min-width:0}.brand-word{font-size:15px}.global-search-wrap{order:3;flex-basis:100%;max-width:none}.topbar-right{gap:8px}.connection-state{display:none}.header-button{padding:8px 10px}.hero-panel{min-height:250px}.hero-copy{max-width:100%}.hero-art{right:-50px;opacity:.2}.hero-copy h1{font-size:31px}.stat-card{min-height:95px}.section-heading{align-items:start;flex-direction:column}.mod-card{grid-template-columns:82px minmax(0,1fr)!important}.mod-thumb{width:82px!important;height:74px!important}.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Crisp original icon system */
+.nav-icon svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav-link.active .nav-icon svg{stroke-width:2}
+.game-tab{display:flex;align-items:center;justify-content:center;gap:5px}
+.game-tab-icon{font-size:14px;line-height:1;color:currentColor}
+.brand-mark svg{overflow:visible}
