@@ -13,7 +13,6 @@ module.exports = async function handler(req, res) {
   try {
     if (source === "nexus") {
       const nexusKey = req.headers["x-nexus-api-key"] || "";
-      if (!nexusKey && !process.env.NEXUS_API_KEY) return json(res, 503, { error: "Nexus Mods API key is not configured. Add your key in Settings." });
       const domain = GAME_CONFIG[game].nexusDomain;
       const modQuery = `query MMVRModDetails($filter: ModsFilter, $count: Int) {
         mods(filter: $filter, count: $count) {
