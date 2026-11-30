@@ -288,3 +288,11 @@ body[data-theme="purple"] .rail-feature{background:linear-gradient(155deg,#38265
 .game-tab{display:flex;align-items:center;justify-content:center;gap:5px}
 .game-tab-icon{font-size:14px;line-height:1;color:currentColor}
 .brand-mark svg{overflow:visible}
+
+/* Compatibility and game-version intelligence */
+#gameVersionFilter,#targetVersionFilter,#compatibilityFilter{min-width:140px}
+.tag-compatibility{font-weight:800;letter-spacing:.25px}
+.compatibility-meta{display:inline-flex!important;padding:6px 10px;border-radius:10px;background:var(--yellow-soft);border:1px solid var(--border-strong);color:var(--yellow)!important;font-size:10px}
+.compatibility-warning,.compatibility-caution{display:block;margin-top:9px;padding:9px 12px;border-radius:11px;font-size:11px;line-height:1.55}
+.compatibility-warning{background:#e9a34b18;border:1px solid #e9a34b66;color:#e9b66f}
+.compatibility-caution{background:#9c83d51a;border:1px solid #9c83d555;color:var(--muted)}
