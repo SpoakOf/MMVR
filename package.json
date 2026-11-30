@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "scripts": {
     "tauri": "tauri",
-    "desktop:dev": "node scripts/prepare-desktop.mjs && tauri dev",
-    "desktop:build": "node scripts/prepare-desktop.mjs && tauri build"
+    "desktop:dev": "node scripts/generate-icon.mjs && node scripts/prepare-desktop.mjs && tauri dev",
+    "desktop:build": "node scripts/generate-icon.mjs && node scripts/prepare-desktop.mjs && tauri build"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.5.0"
