@@ -1,0 +1,91 @@
+use serde::Serialize;
+use std::{env, fs, path::{Path, PathBuf}};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GameLocation { game: String, detected: bool, path: Option<String>, mods_path: Option<String>, source: String }
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ScannedEntry { name: String, path: String, is_directory: bool, size_bytes: u64 }
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FolderScan { path: String, exists: bool, entries: Vec<ScannedEntry>, warning: Option<String> }
+
+fn add_candidate(list: &mut Vec<PathBuf>, path: PathBuf) {
+    if !list.iter().any(|p| p == &path) { list.push(path); }
+}
+
+fn steam_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(p) = env::var_os("ProgramFiles(x86)") { add_candidate(&mut roots, PathBuf::from(p).join("Steam")); }
+    if let Some(p) = env::var_os("LOCALAPPDATA") { add_candidate(&mut roots, PathBuf::from(p).join("Programs/Steam")); }
+    if let Some(p) = env::var_os("USERPROFILE") { add_candidate(&mut roots, PathBuf::from(p).join("Steam")); }
+    let known = roots.clone();
+    for root in known {
+        if let Ok(text) = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
+            for line in text.lines() {
+                let trimmed = line.trim();
+                if trimmed.starts_with("\"path\"") {
+                    if let Some((_, rest)) = trimmed.split_once('"') {
+                        if let Some((_, value)) = rest.split_once('"') {
+                            let value = value.trim_matches('"').replace("\\\\", "\\");
+                            add_candidate(&mut roots, PathBuf::from(value));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    roots
+}
+
+fn find_steam_game(folder: &str) -> Option<PathBuf> {
+    steam_roots().into_iter().map(|root| root.join("steamapps/common").join(folder)).find(|p| p.is_dir())
+}
+
+#[tauri::command]
+fn detect_game_locations() -> Vec<GameLocation> {
+    let bas = find_steam_game("Blade & Sorcery");
+    let bonelab = find_steam_game("BONELAB");
+    let bonelab_mods = env::var_os("USERPROFILE").map(PathBuf::from).map(|p| p.join("AppData/LocalLow/Stress Level Zero/BONELAB/Mods"));
+    vec![
+        GameLocation { game: "bas".into(), detected: bas.is_some(), mods_path: bas.as_ref().map(|p| p.join("BladeAndSorcery_Data/StreamingAssets/Mods").display().to_string()), path: bas.map(|p| p.display().to_string()), source: "Steam library scan".into() },
+        GameLocation { game: "bonelab".into(), detected: bonelab.is_some(), path: bonelab.map(|p| p.display().to_string()), mods_path: bonelab_mods.as_ref().filter(|p| p.is_dir()).map(|p| p.display().to_string()), source: "Steam library + standard user Mods folder".into() }
+    ]
+}
+
+#[tauri::command]
+fn scan_mod_folder(path: String) -> Result<FolderScan, String> {
+    let folder = PathBuf::from(path.trim());
+    if !folder.is_absolute() { return Err("Choose an absolute folder path.".into()); }
+    if !folder.exists() {
+        return Ok(FolderScan { path: folder.display().to_string(), exists: false, entries: vec![], warning: Some("Folder does not exist. No files were changed.".into()) });
+    }
+    if !folder.is_dir() { return Err("The selected path is not a folder.".into()); }
+    let mut entries = Vec::new();
+    for item in fs::read_dir(&folder).map_err(|e| format!("Cannot read folder: {e}"))? {
+        let item = item.map_err(|e| format!("Cannot read folder entry: {e}"))?;
+        let path = item.path();
+        let metadata = item.metadata().map_err(|e| format!("Cannot read file metadata: {e}"))?;
+        entries.push(ScannedEntry { name: item.file_name().to_string_lossy().into_owned(), path: path.display().to_string(), is_directory: metadata.is_dir(), size_bytes: if metadata.is_file() { metadata.len() } else { 0 } });
+    }
+    entries.sort_by_key(|entry| entry.name.to_lowercase());
+    Ok(FolderScan { path: folder.display().to_string(), exists: true, entries, warning: None })
+}
+
+#[tauri::command]
+fn app_data_directory() -> Result<String, String> {
+    let base = env::var_os("APPDATA").ok_or("Windows APPDATA directory is unavailable")?;
+    let path = Path::new(&base).join("MMVR");
+    fs::create_dir_all(&path).map_err(|e| format!("Cannot create MMVR data folder: {e}"))?;
+    Ok(path.display().to_string())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![detect_game_locations, scan_mod_folder, app_data_directory])
+        .run(tauri::generate_context!())
+        .expect("error while running MMVR desktop app");
+}
