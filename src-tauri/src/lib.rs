@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::{env, fs, path::{Path, PathBuf}};
+use std::{env, fs, path::{Path, PathBuf}, process::Command};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -126,6 +126,18 @@ fn scan_mod_folder(path: String) -> Result<FolderScan, String> {
 }
 
 #[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err("Only secure HTTPS links can be opened externally.".into());
+    }
+    Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url.as_str()])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the external link: {e}"))
+}
+
+#[tauri::command]
 fn app_data_directory() -> Result<String, String> {
     let base = env::var_os("APPDATA").ok_or("Windows APPDATA directory is unavailable")?;
     let path = Path::new(&base).join("MMVR");
@@ -135,7 +147,7 @@ fn app_data_directory() -> Result<String, String> {
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![detect_game_locations, scan_mod_folder, app_data_directory])
+        .invoke_handler(tauri::generate_handler![detect_game_locations, scan_mod_folder, app_data_directory, open_external_url])
         .run(tauri::generate_context!())
         .expect("error while running MMVR desktop app");
 }
