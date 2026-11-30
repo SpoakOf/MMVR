@@ -15,6 +15,7 @@ A desktop-first mod discovery and personal library manager for **Blade & Sorcery
 - Saved mods, bulk source-page opening, and independent per-game libraries.
 - Installed-mod tracking per game, with recorded version, install path, notes, enabled/disabled status, and possible duplicate detection. The browser tracker does not yet install, uninstall, or inspect local game files; native desktop integration is planned.
 - Installed-mod records are included in portable JSON library backups.
+- Initial Tauri 2 Windows desktop shell with Steam game detection and read-only mod-folder scanning.
 - Portable JSON library backups: export both game libraries, collections, browsing history, and file metadata; import merges records without deleting existing data. Provider credentials and temporary direct-download URLs are excluded.
 - Functional collections: create, assign selected saved mods, open a collection, inspect its contents, and remove members.
 - Recently viewed source history.
