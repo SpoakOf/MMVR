@@ -6,6 +6,7 @@ const {
   secureUrl,
   normalizeNexus,
   normalizeModio,
+  nexusConfigured,
   rankLocally,
   cors
 } = require("../lib/providers");
@@ -81,4 +82,9 @@ test("CORS allows the Tauri desktop origin but rejects unknown origins", () => {
     setHeader: (name, value) => { rejected[name] = value; }
   });
   assert.equal(rejected["Access-Control-Allow-Origin"], undefined);
+});
+
+
+test("Nexus public search is available without requiring a personal API key", () => {
+  assert.equal(nexusConfigured(""), true);
 });
