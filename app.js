@@ -486,6 +486,22 @@ function importLibraryFile(file){
  reader.onerror=()=>showToast("Could not read the selected backup file.");
  reader.readAsText(file);
 }
+async function inspectDesktopArchive(){
+ const invoke=desktopInvoke(),path=$("archivePathInput").value.trim(),output=$("archiveInspectionResults");
+ if(!invoke)return showToast("ZIP inspection is available in the Windows desktop app.");
+ if(!path)return showToast("Enter the full path to a ZIP file first.");
+ const button=$("inspectArchive"),original=button.textContent;
+ button.disabled=true;button.textContent="INSPECTING…";output.textContent="Inspecting archive safely…";
+ try{
+  const result=await invoke("inspect_mod_archive",{path});
+  const entries=result.entries||[],warnings=result.warnings||[];
+  output.innerHTML='<div class="scan-result-head"><strong>'+escapeHTML(String(result.entryCount||entries.length))+' safe entries · '+formatBytes(result.totalUncompressedBytes||0)+'</strong><small>'+escapeHTML(result.archivePath||path)+'</small></div>'+
+   (warnings.length?'<div class="scan-warning">'+warnings.map(w=>'<small>'+escapeHTML(w)+'</small>').join("")+'</div>':'<div class="scan-safe">No archive warnings.</div>')+
+   entries.slice(0,250).map(entry=>'<div class="scan-entry"><span>'+(entry.isDirectory?"📁":"📄")+'</span><strong>'+escapeHTML(entry.path)+'<small>'+formatBytes(entry.sizeBytes||0)+(entry.compressedBytes!=null?" · compressed "+formatBytes(entry.compressedBytes):"")+'</small></strong></div>').join("")+
+   (entries.length>250?'<div class="scan-safe">Showing first 250 entries.</div>':"");
+ }catch(error){output.textContent="Inspection failed: "+String(error);showToast("ZIP inspection failed.")}
+ finally{button.disabled=false;button.textContent=original||"Inspect ZIP"}
+}
 function recordSearch(q){if(!q.trim())return;const item={q,game:activeGame,at:new Date().toISOString()};const arr=readObj("mmvr_searches_v2",[]);if(arr[0]?.q!==q||arr[0]?.game!==activeGame)arr.unshift(item);localStorage.setItem("mmvr_searches_v2",JSON.stringify(arr.slice(0,30)))}
 function renderSuggestions(){const box=$("suggestions");const q=searchTerm.trim();if(q.length<2){box.classList.add("hidden");return}const hints=[q,...(synonyms[normalize(q)]||[])].slice(0,5);box.innerHTML=hints.map(x=>'<button class="suggestion" data-suggest="'+escapeHTML(x)+'">Search for <b>'+escapeHTML(x)+'</b></button>').join("");box.classList.remove("hidden");box.querySelectorAll("[data-suggest]").forEach(b=>b.onclick=()=>{$("globalSearch").value=b.dataset.suggest;searchTerm=b.dataset.suggest;box.classList.add("hidden");recordSearch(searchTerm);setPage("discover");renderDiscover()})}
 document.querySelectorAll("[data-game]").forEach(b=>b.addEventListener("click",()=>setGame(b.dataset.game)));document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));document.querySelectorAll("[data-source]").forEach(b=>b.addEventListener("click",()=>{activeSource=b.dataset.source;visibleResultLimit=60;document.querySelectorAll("[data-source]").forEach(x=>x.classList.toggle("active",x===b));if(liveEnabled)runLiveSearch();else renderDiscover()}));
