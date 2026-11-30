@@ -32,7 +32,7 @@ MMVR is being built as one shared application that can ship in two forms: a host
 
 ## Provider setup
 
-Open MMVR Settings to add your own Nexus Mods API key, a mod.io read-only API key, and mod.io game IDs. The BONELAB game ID is prefilled; add the Blade & Sorcery game ID when you have confirmed it from mod.io. Nexus GraphQL requests are authenticated with the user-provided key.
+Open MMVR Settings to add your own Nexus Mods public GraphQL mod search is available without a personal API key. An optional Nexus API key may be supplied for endpoints that require account access. The mod.io API key is required for mod.io listings.nly API key, and mod.io game IDs. The BONELAB game ID is prefilled; add the Blade & Sorcery game ID when you have confirmed it from mod.io. Nexus GraphQL requests are authenticated with the user-provided key.
 
 The API routes are:
 
@@ -69,7 +69,7 @@ The Vercel serverless API foundation is in place:
 
 Open **Settings** inside MMVR to enter provider credentials:
 
-- Nexus Mods API key (personal key for testing/personal use).
+- Nexus Mods public GraphQL mod search is available without a personal API key. An optional Nexus API key may be supplied for endpoints that require account access. The mod.io API key is required for mod.io listings.nal key for testing/personal use).
 - mod.io read-only API key.
 - The mod.io game ID for Blade & Sorcery.
 - The mod.io game ID for BONELAB.
@@ -98,7 +98,7 @@ Set these under Project Settings → Environment Variables, then redeploy after 
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXUS_API_KEY` | Server-side fallback Nexus Mods API key. A user can also enter a personal key in MMVR Settings. |
+| `NEXUS_API_KEY` | Server-side fallback Nexus Mods public GraphQL mod search is available without a personal API key. An optional Nexus API key may be supplied for endpoints that require account access. The mod.io API key is required for mod.io listings.n also enter a personal key in MMVR Settings. |
 | `MODIO_API_KEY` | Server-side fallback mod.io API key. A user can also enter a personal key in MMVR Settings. |
 | `MODIO_BAS_GAME_ID` | mod.io game ID for Blade & Sorcery. |
 | `MODIO_BONELAB_GAME_ID` | Optional mod.io game ID override for BONELAB; defaults to `3809`. |
