@@ -8,7 +8,7 @@ module.exports = async function handler(req, res) {
   if (!["bas", "bonelab"].includes(game)) return json(res, 400, { error: "Unsupported game workspace." });
   const query = cleanText(req.query.q || "", 100);
   const source = ["all", "nexus", "modio"].includes(req.query.source) ? req.query.source : "all";
-  const limit = Math.max(1, Math.min(50, Number.parseInt(req.query.limit || "30", 10) || 30));
+  const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit || "80", 10) || 80));
   const credentials = {
     nexusKey: req.headers["x-nexus-api-key"] || "",
     key: req.headers["x-modio-api-key"] || "",
