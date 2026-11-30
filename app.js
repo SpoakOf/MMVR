@@ -245,7 +245,7 @@ function addSavedLinks(){
   let url;try{url=new URL(value)}catch{invalid++;continue}
   if(url.protocol!=="https:"||!/(^|\\.)nexusmods\\.com$|(^|\\.)mod\\.io$/.test(url.hostname)){invalid++;continue}
   const isNexus=url.hostname.endsWith("nexusmods.com");
-  const match=isNexus?url.pathname.match(/\\/mods\\/(\\d+)/i):url.pathname.match(/\\/m\\/(\\d+)/i)||url.pathname.match(/\\/(\\d+)(?:\\/|$)/);
+  const match=isNexus?url.pathname.match(/\\/mods\\/(\\d+)/i):url.pathname.match(/\\/m\\/(?:[^/]*?[-.])?(\\d+)(?:\\/|$)/i)||url.pathname.match(/\\/(\\d+)(?:\\/|$)/);
   if(!match){invalid++;continue}
   const providerId=match[1],canonical=url.origin+url.pathname;
   if(seen.has(canonical.toLowerCase())){duplicates++;continue}
