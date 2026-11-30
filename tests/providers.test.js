@@ -7,6 +7,7 @@ const {
   normalizeNexus,
   normalizeModio,
   nexusConfigured,
+  nexusSearch,
   rankLocally,
   cors
 } = require("../lib/providers");
@@ -87,4 +88,45 @@ test("CORS allows the Tauri desktop origin but rejects unknown origins", () => {
 
 test("Nexus public search is available without requiring a personal API key", () => {
   assert.equal(nexusConfigured(""), true);
+});
+
+
+test("Nexus GraphQL search calls the public API without requiring a key", async () => {
+  const originalFetch = global.fetch;
+  let request;
+  global.fetch = async (url, options) => {
+    request = { url, options, payload: JSON.parse(options.body) };
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        data: {
+          mods: {
+            nodes: [{
+              modId: 385,
+              gameId: 1234,
+              name: "Test Blade",
+              author: "Creator",
+              category: "Weapons",
+              summary: "A test weapon",
+              downloads: 25,
+              updatedAt: "2026-01-02T00:00:00Z",
+              pictureUrl: "https://example.com/test.jpg"
+            }]
+          }
+        }
+      })
+    };
+  };
+  try {
+    const results = await nexusSearch("bas", "blade", 10);
+    assert.equal(request.url, "https://api.nexusmods.com/v2/graphql");
+    assert.equal(request.payload.variables.filter.gameDomainName[0].value, "bladeandsorcery");
+    assert.equal(request.payload.variables.filter.nameStemmed[0].value, "blade");
+    assert.equal(results.length, 1);
+    assert.equal(results[0].id, "nexus-bas-385");
+    assert.equal(results[0].source, "nexus");
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
