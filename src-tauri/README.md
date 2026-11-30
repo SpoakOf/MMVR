@@ -21,3 +21,6 @@ The first desktop milestone is intentionally read-only. It does not install, ove
 4. Run npm run desktop:build to create Windows installer packages.
 
 The current frontend is served from the repository root. The hosted Vercel site remains separate and unchanged.
+
+## Build status
+The Windows installer workflow is defined in `.github/workflows/desktop.yml`. It builds NSIS and MSI packages on GitHub-hosted Windows runners and publishes them as workflow artifacts when successful.
