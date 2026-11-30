@@ -391,3 +391,9 @@ body[data-theme="purple"] .button-yellow,
 body[data-theme="purple"] .game-tab.active{background:linear-gradient(115deg,var(--yellow),var(--yellow2));border-color:var(--yellow);color:#fff}
 body[data-theme="purple"] .source-tab.active,
 body[data-theme="purple"] .nav-link.active{background:var(--yellow-soft);border-color:var(--yellow);color:var(--yellow)}
+
+.saved-link-import{display:grid;grid-template-columns:minmax(240px,1fr) auto;gap:7px 10px;align-items:center;flex:1 1 100%;padding:12px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.saved-link-import label{grid-column:1/-1;font-size:9px;font-weight:800;letter-spacing:.12em;color:var(--muted)}
+.saved-link-import textarea{width:100%;min-height:58px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--input);color:var(--text);font:inherit;font-size:12px}
+.saved-link-import small{grid-column:1/-1;color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:650px){.saved-link-import{grid-template-columns:1fr}.saved-link-import label,.saved-link-import small{grid-column:1}}
