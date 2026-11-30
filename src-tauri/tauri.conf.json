@@ -30,6 +30,9 @@
       "msi"
     ],
     "shortDescription": "PCVR mod manager for Blade & Sorcery and BONELAB",
-    "category": "Game"
+    "category": "Game",
+    "icon": [
+      "icons/icon.ico"
+    ]
   }
 }
