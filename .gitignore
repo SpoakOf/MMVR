@@ -4,3 +4,8 @@ node_modules
 .env.*
 !.env.example
 .DS_Store
+
+# Tauri desktop build outputs
+node_modules/
+dist/
+src-tauri/target/
