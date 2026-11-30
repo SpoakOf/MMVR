@@ -26,17 +26,12 @@ fn steam_roots() -> Vec<PathBuf> {
     for root in known {
         if let Ok(text) = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
             for line in text.lines() {
-                let trimmed = line.trim();
-                if trimmed.starts_with("\"path\"") {
-                    if let Some((_, rest)) = trimmed.split_once('"') {
-                        if let Some((_, value)) = rest.split_once('"') {
-                            let value = value.trim_matches('"').replace("\\\\", "\\");
-                            add_candidate(&mut roots, PathBuf::from(value));
-                        }
-                    }
+                let parts: Vec<&str> = line.trim().split('"').collect();
+                if parts.len() >= 4 && parts[1] == "path" {
+                    let value = parts[3].replace("\\\\", "\\");
+                    add_candidate(&mut roots, PathBuf::from(value));
                 }
-            }
-        }
+            }        }
     }
     roots
 }
