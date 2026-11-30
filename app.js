@@ -76,7 +76,7 @@ function clearSettings(){
  sessionStorage.removeItem("mmvr_modio_key");
  localStorage.removeItem("mmvr_modio_bas_id");localStorage.removeItem("mmvr_modio_bonelab_id");
  $("modioApiKey").value="";$("modioBasGameId").value="";$("modioBonelabGameId").value="";
- closeSettings();searchCache.clear();liveEnabled=false;liveMods=null;providerErrors={};renderDiscover();showToast("Provider credentials cleared.");
+ closeSettings();searchCache.clear();liveMods=null;providerErrors={};loadProviderHealth();showToast("Optional provider credentials cleared. Public Nexus search remains available.");
 }
 function showToast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
 function updateStats(){const n=saved().length;$("savedCount").textContent=n;$("statSaved").textContent=n;$("statGame").textContent=GAME[activeGame].short;const badge=$("installedCount");if(badge)badge.textContent=installedForGame().length;}
