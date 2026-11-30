@@ -117,7 +117,7 @@ async function loadModDetails(mod){
   const checkedAt=new Date().toISOString();
   const cached=files.map(file=>({
    id:mod.id+"-"+String(file.id||file.name||"file"),
-   modId:mod.id,title:mod.title,game:mod.game||activeGame,source:mod.source,modUrl:mod.url,
+   modId:mod.id,providerId:String(mod.providerId||""),title:mod.title,game:mod.game||activeGame,source:mod.source,modUrl:mod.url,
    name:file.name||"Mod file",version:file.version||"",size:Number(file.size||0),
    downloadUrl:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?file.download.url:"",
    status:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?"direct":"provider_page",
@@ -136,7 +136,31 @@ async function loadModDetails(mod){
   }).join(""):'<div class="file-loading">No file records were returned by this provider.</div>';
  }catch(error){if(currentDetail?.id===mod.id)$("detailFiles").innerHTML='<div class="file-loading">'+escapeHTML(error.message)+'</div>'}
 }
-function formatBytes(value){if(!value)return "Size not provided";const units=["B","KB","MB","GB"];let n=value,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(i?1:0)+" "+units[i]}
+async function refreshDownloadRecord(item){
+  if(!item?.providerId)return showToast("Open this mod from Discover to refresh its files.");
+  const button=document.querySelector('[data-download-refresh="'+CSS.escape(item.id)+'"]');
+  if(button){button.disabled=true;button.textContent="CHECKING…"}
+  try{
+   const params=new URLSearchParams({game:item.game,source:item.source,id:item.providerId});
+   const response=await fetch(apiUrl("/api/mod?")+params.toString(),{headers:providerHeaders(),signal:AbortSignal.timeout(18000)});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Could not refresh provider files.");
+   const checkedAt=new Date().toISOString();
+   const refreshed=(Array.isArray(data.files)?data.files:[]).map(file=>({
+    id:item.modId+"-"+String(file.id||file.name||"file"),modId:item.modId,providerId:item.providerId,
+    title:item.title,game:item.game,source:item.source,modUrl:item.modUrl,
+    name:file.name||"Mod file",version:file.version||"",size:Number(file.size||0),
+    downloadUrl:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?file.download.url:"",
+    status:file.download?.status==="direct"&&/^https:\/\//i.test(file.download.url||"")?"direct":"provider_page",
+    expiresAt:file.download?.expiresAt||null,checkedAt
+   }));
+   if(!refreshed.length)throw new Error("The provider returned no downloadable files.");
+   downloadCache=[...refreshed,...downloadCache.filter(old=>old.modId!==item.modId)].slice(0,150);
+   localStorage.setItem("mmvr_download_cache_v1",JSON.stringify(downloadCache));
+   renderLibrary();showToast("Download links refreshed.");
+  }catch(error){if(button){button.disabled=false;button.textContent="REFRESH"}showToast(error.message||"Refresh failed.")}
+ }
+ function formatBytes(value){if(!value)return "Size not provided";const units=["B","KB","MB","GB"];let n=value,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(i?1:0)+" "+units[i]}
 function closeDetails(){$("detailModal").classList.add("hidden");document.body.style.overflow=""}
 function openSource(mod){if(!mod?.url)return showToast("No source page is available for this entry.");const now=new Date().toISOString();history.unshift({id:mod.id,title:mod.title,game:activeGame,source:mod.source,url:mod.url,at:now});history=history.slice(0,80);localStorage.setItem("mmvr_history_v2",JSON.stringify(history));window.open(mod.url,"_blank","noopener,noreferrer")}
 function renderLibrary(){
@@ -160,7 +184,7 @@ function renderLibrary(){
   }
  }else if(activePage==="downloads"){
   const items=downloadCache.filter(item=>item.game===activeGame);
-  html=items.length?items.map(item=>'<div class="collection-item download-item"><div class="collection-symbol">↓</div><div class="collection-mod-title"><strong>'+escapeHTML(item.name)+'</strong><small>'+escapeHTML(item.title)+' · '+escapeHTML(item.version||"Version not listed")+' · '+(item.size?formatBytes(item.size):"Size not provided")+' · '+(item.status==="direct"?"Direct link":"Provider page")+' · Checked '+new Date(item.checkedAt).toLocaleString()+'</small></div><button class="details-button" data-download-open="'+escapeHTML(item.id)+'">'+(item.status==="direct"?"DOWNLOAD":"OPEN PAGE")+'</button><button class="details-button" data-download-remove="'+escapeHTML(item.id)+'">REMOVE</button></div>').join(""):'<div class="empty-state"><strong>No file records saved yet</strong><p>Open a live mod details panel. MMVR will remember the file names and provider download options returned by the source.</p></div>';
+  html=items.length?items.map(item=>'<div class="collection-item download-item"><div class="collection-symbol">↓</div><div class="collection-mod-title"><strong>'+escapeHTML(item.name)+'</strong><small>'+escapeHTML(item.title)+' · '+escapeHTML(item.version||"Version not listed")+' · '+(item.size?formatBytes(item.size):"Size not provided")+' · '+(item.status==="direct"?"Direct link":"Provider page")+' · Checked '+new Date(item.checkedAt).toLocaleString()+'</small></div><button class="details-button" data-download-open="'+escapeHTML(item.id)+'">'+(item.status==="direct"?"DOWNLOAD":"OPEN PAGE")+'</button><button class="details-button" data-download-refresh="'+escapeHTML(item.id)+'">REFRESH</button><button class="details-button" data-download-remove="'+escapeHTML(item.id)+'">REMOVE</button></div>').join(""):'<div class="empty-state"><strong>No file records saved yet</strong><p>Open a live mod details panel. MMVR will remember the file names and provider download options returned by the source.</p></div>';
  }else{html='<div class="empty-state"><strong>Download center unavailable</strong><p>Open a live mod details panel to load provider file records.</p></div>'}
  $("libraryContent").innerHTML=html;bindModActions();
  document.querySelectorAll("[data-select]").forEach(c=>c.onchange=()=>{c.checked?selectedIds.add(c.dataset.select):selectedIds.delete(c.dataset.select);updateSelectionInfo()});
@@ -177,7 +201,8 @@ function renderLibrary(){
   window.open(target,"_blank","noopener,noreferrer");
   if(expired)showToast("The direct link expired; opened the provider page instead.");
  });
- document.querySelectorAll("[data-download-remove]").forEach(button=>button.onclick=()=>{
+ document.querySelectorAll("[data-download-refresh]").forEach(button=>button.onclick=()=>{const item=downloadCache.find(entry=>entry.id===button.dataset.downloadRefresh);if(item)refreshDownloadRecord(item)});
+  document.querySelectorAll("[data-download-remove]").forEach(button=>button.onclick=()=>{
   downloadCache=downloadCache.filter(entry=>entry.id!==button.dataset.downloadRemove);
   localStorage.setItem("mmvr_download_cache_v1",JSON.stringify(downloadCache));renderLibrary();
  });
