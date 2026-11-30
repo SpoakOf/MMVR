@@ -125,6 +125,61 @@ fn scan_mod_folder(path: String) -> Result<FolderScan, String> {
     Ok(FolderScan { path: folder.display().to_string(), exists: true, entries, warning: None })
 }
 
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveEntry { path: String, size_bytes: u64, compressed_bytes: u64, is_directory: bool }
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveInspection { archive_path: String, entry_count: usize, total_uncompressed_bytes: u64, entries: Vec<ArchiveEntry>, warnings: Vec<String> }
+
+#[tauri::command]
+fn inspect_mod_archive(path: String) -> Result<ArchiveInspection, String> {
+    let archive_path = PathBuf::from(path.trim());
+    if !archive_path.is_absolute() { return Err("Choose an absolute archive path.".into()); }
+    if archive_path.extension().and_then(|v| v.to_str()).map(|v| v.eq_ignore_ascii_case("zip")) != Some(true) {
+        return Err("Only ZIP archives can be inspected in this build. 7Z and RAR are not supported yet.".into());
+    }
+    let file = fs::File::open(&archive_path).map_err(|e| format!("Cannot open archive: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("Invalid or unsupported ZIP archive: {e}"))?;
+    if archive.len() > 10000 { return Err("Archive contains more than 10,000 entries; inspection stopped for safety.".into()); }
+    let mut entries = Vec::new();
+    let mut warnings = Vec::new();
+    let mut total = 0u64;
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index).map_err(|e| format!("Cannot read ZIP entry: {e}"))?;
+        let Some(relative) = entry.enclosed_name() else {
+            warnings.push(format!("Unsafe path rejected: {}", entry.name()));
+            continue;
+        };
+        if entry.unix_mode().map(|mode| mode & 0o170000 == 0o120000).unwrap_or(false) {
+            warnings.push(format!("Symbolic link skipped: {}", entry.name()));
+            continue;
+        }
+        if relative.components().any(|component| !matches!(component, std::path::Component::Normal(_))) {
+            warnings.push(format!("Non-normal path rejected: {}", entry.name()));
+            continue;
+        }
+        total = total.saturating_add(entry.size());
+        if total > 2 * 1024 * 1024 * 1024 {
+            return Err("Archive expands beyond the 2 GiB safety limit.".into());
+        }
+        if entry.size() > 512 * 1024 * 1024 {
+            warnings.push(format!("Large file flagged (over 512 MiB): {}", entry.name()));
+        }
+        entries.push(ArchiveEntry {
+            path: relative.to_string_lossy().replace('\\', "/"),
+            size_bytes: entry.size(),
+            compressed_bytes: entry.compressed_size(),
+            is_directory: entry.is_dir(),
+        });
+    }
+    if entries.is_empty() { return Err("No safe files were found in this archive.".into()); }
+    if warnings.is_empty() { warnings.push("Archive paths passed basic safety checks. No files have been installed or changed.".into()); }
+    Ok(ArchiveInspection { archive_path: archive_path.display().to_string(), entry_count: entries.len(), total_uncompressed_bytes: total, entries, warnings })
+}
+
 #[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     if !url.starts_with("https://") {
@@ -147,7 +202,7 @@ fn app_data_directory() -> Result<String, String> {
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![detect_game_locations, scan_mod_folder, app_data_directory, open_external_url])
+        .invoke_handler(tauri::generate_handler![detect_game_locations, scan_mod_folder, inspect_mod_archive, app_data_directory, open_external_url])
         .run(tauri::generate_context!())
         .expect("error while running MMVR desktop app");
 }
