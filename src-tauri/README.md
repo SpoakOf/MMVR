@@ -24,3 +24,5 @@ The current frontend is served from the repository root. The hosted Vercel site 
 
 ## Build status
 The Windows installer workflow is defined in `.github/workflows/desktop.yml`. It builds NSIS and MSI packages on GitHub-hosted Windows runners and publishes them as workflow artifacts when successful.
+
+The build copies only the three web frontend assets into `dist/` before invoking Tauri, keeping repository sources and build output outside the embedded application bundle.
