@@ -350,6 +350,9 @@ async function downloadSavedMods(selectedOnly=false){
  const all=saved();
  const list=selectedOnly?all.filter(m=>selectedIds.has(m.id)):all;
  if(!list.length)return showToast(selectedOnly?"Select at least one saved mod first.":"Your saved library is empty.");
+ if(list.length>5&&!confirm("Prepare downloads for "+list.length+" saved mods? Your browser may open one tab per mod."))return;
+ const desktop=Boolean(desktopInvoke());
+ const reservedTabs=desktop?[]:list.map(()=>window.open("about:blank","_blank"));
  const button=$(selectedOnly?"downloadSelected":"downloadAll");
  const original=button?.textContent;
  if(button){button.disabled=true;button.textContent="PREPARING…"}
@@ -368,9 +371,11 @@ async function downloadSavedMods(selectedOnly=false){
       ||files.find(x=>x.download?.status==="direct"&&/^https:\/\//i.test(x.download.url||""));
     const target=file?.download?.url||mod.url;
     if(!target)throw new Error("No download or source URL");
-    await openExternalUrl(target);
+    if(desktop)await openExternalUrl(target);
+    else if(reservedTabs[i]&&!reservedTabs[i].closed)reservedTabs[i].location.replace(target);
+    else await openExternalUrl(target);
     if(file)direct++;else fallback++;
-   }catch(error){failed++;console.warn("MMVR batch download:",mod.title,error)}
+   }catch(error){if(reservedTabs[i]&&!reservedTabs[i].closed)reservedTabs[i].close();failed++;console.warn("MMVR batch download:",mod.title,error)}
    if(i<list.length-1)await new Promise(resolve=>setTimeout(resolve,650));
   }
   showToast("Batch finished: "+direct+" direct download(s), "+fallback+" provider page(s), "+failed+" failed.");
