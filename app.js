@@ -389,9 +389,10 @@ async function runLiveSearch(){
   if(!r.ok)throw new Error(d.error||"Search request failed (HTTP "+r.status+").");
   liveMods=Array.isArray(d.results)?d.results:[];
   providerErrors=d.errors||{};
-  if(liveMods.length===0&&Object.keys(providerErrors).length){
+  if(liveMods.length===0){
    liveEnabled=false;
    liveMods=null;
+   providerErrors={...providerErrors,api:providerErrors.api||"The live provider returned no listings. Showing the clearly labeled preview catalogue instead."};
    renderDiscover();
    return;
   }
