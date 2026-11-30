@@ -45,6 +45,10 @@ for(const game of ["bas","bonelab"]){collections[game]=(collections[game]||[]).m
 localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));
 let history=readObj("mmvr_history_v2",[]);
 let downloadCache=readObj("mmvr_download_cache_v1",[]);
+let installedMods=readObj("mmvr_installed_mods_v1",{bas:[],bonelab:[]});
+for(const game of ["bas","bonelab"])if(!Array.isArray(installedMods[game]))installedMods[game]=[];
+const installedForGame=()=>installedMods[activeGame];
+function saveInstalled(){localStorage.setItem("mmvr_installed_mods_v1",JSON.stringify(installedMods));updateStats();}
 function escapeHTML(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function apiUrl(path){const base=String(window.MMVR_API_BASE_URL||"").trim().replace(/\/+$/,"");return base+path}
 function normalize(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").trim()}
@@ -75,7 +79,7 @@ function clearSettings(){
  closeSettings();searchCache.clear();liveEnabled=false;liveMods=null;providerErrors={};renderDiscover();showToast("Provider credentials cleared.");
 }
 function showToast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
-function updateStats(){const n=saved().length;$("savedCount").textContent=n;$("statSaved").textContent=n;$("statGame").textContent=GAME[activeGame].short}
+function updateStats(){const n=saved().length;$("savedCount").textContent=n;$("statSaved").textContent=n;$("statGame").textContent=GAME[activeGame].short;const badge=$("installedCount");if(badge)badge.textContent=installedForGame().length;}
 function setGame(g){activeCollectionId=null;activeGame=g;liveMods=null;providerErrors={};selectedIds.clear();document.querySelectorAll("[data-game]").forEach(b=>{const on=b.dataset.game===g;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});$("sideGameName").textContent=GAME[g].name;$("statGame").textContent=GAME[g].short;updateStats();renderCurrent();loadProviderHealth()}
 function setPage(p){if(activePage==="collections"&&p!=="collections")activeCollectionId=null;activePage=p;document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("discoverView").classList.toggle("hidden",p!=="discover");$("libraryView").classList.toggle("hidden",p==="discover");if(p!=="discover")renderLibrary()}
 function matches(){let items=liveEnabled?(liveMods||[]):demoMods.filter(m=>m.game===activeGame);if(activeSource!=="all")items=items.filter(m=>m.source===activeSource);const version=$("gameVersionFilter").value,status=$("compatibilityFilter").value;items=items.filter(m=>{const state=compatibilityState(m);if(version==="unknown"&&!state.unknown)return false;if(version!=="all"&&version!=="unknown"&&!state.versions.includes(version))return false;if(status==="mentioned"&&state.unknown)return false;if(status==="unknown"&&!state.unknown)return false;if(status==="mismatch"&&!state.mismatch)return false;if(status==="stale"&&!state.stale)return false;return true});const cat=$("categoryFilter").value;if(cat!=="all")items=items.filter(m=>m.category===cat);if($("savedOnly").checked){const ids=new Set(saved().map(x=>x.id));items=items.filter(m=>ids.has(m.id))}items=items.map(m=>({...m,score:relevance(m,searchTerm)}));const min=Number($("matchFilter").value);items=items.filter(m=>!searchTerm||m.score>=min);const sort=$("sortFilter").value;items.sort((a,b)=>sort==="popular"?b.downloads-a.downloads:sort==="newest"?b.date.localeCompare(a.date):sort==="title"?a.title.localeCompare(b.title):b.score-a.score);return items}
@@ -112,6 +116,17 @@ function refreshCompatibilityFilters(){
 function cardHTML(m,opts={}){const isSaved=saved().some(x=>x.id===m.id),thumb=m.thumbnail?'<img src="'+escapeHTML(m.thumbnail)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span>'+(m.source==="nexus"?"NEXUS MODS":m.source==="modio"?"mod.io":"MMVR PREVIEW")+'</span>',check=opts.selectable?'<input class="select-mod" type="checkbox" data-select="'+escapeHTML(m.id)+'" '+(selectedIds.has(m.id)?"checked":"")+' aria-label="Select '+escapeHTML(m.title)+'">':"";return '<article class="mod-card '+(opts.selectable?"library-card":"")+'">'+check+'<div class="mod-thumb">'+thumb+'</div><div class="mod-info"><h3 class="mod-title">'+escapeHTML(m.title)+'</h3><div class="mod-meta"><span>by '+escapeHTML(m.author)+'</span><span class="tag tag-source">'+(m.source==="nexus"?"NEXUS MODS":"mod.io")+'</span><span class="tag">'+escapeHTML(m.category)+'</span><span class="tag tag-compatibility">'+escapeHTML(compatibilityLabel(m))+'</span><span>'+m.downloads.toLocaleString()+(liveEnabled?" downloads":" preview downloads")+'</span></div><p class="mod-desc">'+escapeHTML(m.description)+'</p></div><div class="mod-actions"><button class="save-button '+(isSaved?"saved":"")+'" data-save="'+escapeHTML(m.id)+'" title="'+(isSaved?"Remove from saved":"Save mod")+'">'+(isSaved?"★":"☆")+'</button><button class="details-button" data-details="'+escapeHTML(m.id)+'">DETAILS</button></div></article>'}
 function renderDiscover(){refreshCompatibilityFilters();const items=matches();$("resultCount").textContent=items.length+(liveEnabled?" live ":" preview ")+(items.length===1?"result":"results");$("modResults").innerHTML=items.length?items.map(m=>cardHTML(m)).join(""):(liveEnabled?'<div class="empty-state"><strong>No live mods matched</strong><p>Try a broader search or change provider filters.</p></div>':'<div class="empty-state"><strong>No matching preview mods</strong><p>Try another phrase, broaden the match threshold, or clear a filter.</p></div>');const errors=Object.entries(providerErrors).map(([k,v])=>k+": "+v).join(" · ");$("catalogueNoticeTitle").textContent=liveEnabled?"LIVE PROVIDER RESULTS":"PREVIEW CATALOGUE";$("catalogueNoticeText").textContent=liveEnabled?(errors||"Live listings from configured provider APIs. File links are shown only when a provider returns them."):"These are demonstration cards, not real mods. Configure provider credentials during deployment to enable live listings.";$("providerStatus").innerHTML="<i></i> "+(liveEnabled?"LIVE API MODE":"PREVIEW MODE");bindModActions()}
 function bindModActions(){document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>toggleSaved(b.dataset.save));document.querySelectorAll("[data-details]").forEach(b=>b.onclick=()=>openDetails(b.dataset.details));document.querySelectorAll("[data-select]").forEach(c=>c.onchange=()=>{c.checked?selectedIds.add(c.dataset.select):selectedIds.delete(c.dataset.select);updateSelectionInfo()})}
+function trackInstallation(mod){
+ if(!mod)return;
+ const list=installedForGame(),existing=list.find(x=>x.id===mod.id);
+ const version=prompt("Installed mod version (optional):",existing?.version||mod.version||"");if(version===null)return;
+ const installPath=prompt("Install folder or path (optional):",existing?.installPath||"");if(installPath===null)return;
+ const notes=prompt("Notes (optional):",existing?.notes||"");if(notes===null)return;
+ if(existing){existing.version=version.trim();existing.installPath=installPath.trim();existing.notes=notes.trim();existing.status="tracked";}
+ else list.push({id:mod.id,title:mod.title,game:activeGame,source:mod.source,providerId:mod.providerId||"",version:version.trim(),installPath:installPath.trim(),notes:notes.trim(),installedAt:new Date().toISOString(),status:"tracked"});
+ saveInstalled();showToast(existing?"Installation record updated":"Installation tracked");if(activePage==="installed")renderLibrary();
+}
+function editInstallation(item){const version=prompt("Installed version:",item.version||"");if(version===null)return;const path=prompt("Install folder or path:",item.installPath||"");if(path===null)return;const notes=prompt("Notes:",item.notes||"");if(notes===null)return;item.version=version.trim();item.installPath=path.trim();item.notes=notes.trim();saveInstalled();renderLibrary();}
 function toggleSaved(id){const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);if(!mod)return;const list=saved();const exists=list.some(m=>m.id===id);writeSaved(exists?list.filter(m=>m.id!==id):[...list,mod]);showToast(exists?"Removed from saved mods":"Saved to "+GAME[activeGame].name+" library");renderCurrent()}
 function openDetails(id){
  const mod=matches().find(m=>m.id===id)||saved().find(m=>m.id===id)||demoMods.find(m=>m.id===id);
@@ -130,7 +145,7 @@ function openDetails(id){
  if(mod.providerId&&liveEnabled)loadModDetails(mod);
  $("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod";
  $("detailModal").classList.remove("hidden");document.body.style.overflow="hidden";
- $("detailSave").onclick=()=>{toggleSaved(mod.id);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod"};
+ $("detailSave").onclick=()=>{toggleSaved(mod.id);$("detailSave").textContent=saved().some(x=>x.id===mod.id)?"Remove from saved":"Save mod"};$("detailInstall").textContent=installedForGame().some(x=>x.id===mod.id)?"Update installation record":"Track installation";$("detailInstall").onclick=()=>trackInstallation(mod);
  $("detailOpen").onclick=()=>openSource(mod);
 }
 function providerHeaders(){return {"x-nexus-api-key":sessionStorage.getItem("mmvr_nexus_key")||"","x-modio-api-key":sessionStorage.getItem("mmvr_modio_key")||"","x-modio-bas-game-id":localStorage.getItem("mmvr_modio_bas_id")||"","x-modio-bonelab-game-id":localStorage.getItem("mmvr_modio_bonelab_id")||""}}
@@ -195,11 +210,17 @@ async function refreshDownloadRecord(item){
 function closeDetails(){$("detailModal").classList.add("hidden");document.body.style.overflow=""}
 function openSource(mod){if(!mod?.url)return showToast("No source page is available for this entry.");const now=new Date().toISOString();history.unshift({id:mod.id,title:mod.title,game:activeGame,source:mod.source,url:mod.url,at:now});history=history.slice(0,80);localStorage.setItem("mmvr_history_v2",JSON.stringify(history));window.open(mod.url,"_blank","noopener,noreferrer")}
 function renderLibrary(){
- const names={saved:["SAVED LIBRARY","Saved mods","Your bookmarked mods for "+GAME[activeGame].name+"."],collections:["MOD ORGANIZATION","Collections","Group saved mods into separate loadouts and projects."],history:["YOUR ACTIVITY","Recently viewed","Source pages you've opened from this game workspace."],downloads:["DOWNLOAD CENTER","Download links","A central place for verified file links and download details."]};
+ const names={installed:["LOCAL LOADOUT","Installed mods","Track the mods you have installed in your local game folder."],saved:["SAVED LIBRARY","Saved mods","Your bookmarked mods for "+GAME[activeGame].name+"."],collections:["MOD ORGANIZATION","Collections","Group saved mods into separate loadouts and projects."],history:["YOUR ACTIVITY","Recently viewed","Source pages you've opened from this game workspace."],downloads:["DOWNLOAD CENTER","Download links","A central place for verified file links and download details."]};
  const [eyebrow,title,desc]=names[activePage];$("libraryEyebrow").textContent=eyebrow;$("libraryTitle").textContent=activeCollectionId&&activePage==="collections"?"Collection contents":title;$("libraryDescription").textContent=activeCollectionId&&activePage==="collections"?"Manage the saved mods inside this collection.":desc;
- $("libraryToolbar").classList.toggle("hidden",activePage!=="saved");$("collectionCreator").classList.toggle("hidden",activePage!=="collections");
+ $("libraryToolbar").classList.toggle("hidden",activePage!=="saved");$("installedSummary").classList.toggle("hidden",activePage!=="installed");$("collectionCreator").classList.toggle("hidden",activePage!=="collections");
  let html="";
- if(activePage==="saved"){
+ if(activePage==="installed"){
+  const items=installedForGame(),duplicateIds=new Set(),keys=new Map();
+  items.forEach(item=>{const key=String(item.providerId||item.title||"").toLowerCase().replace(/[^a-z0-9]/g,"");if(keys.has(key)){duplicateIds.add(item.id);duplicateIds.add(keys.get(key))}else keys.set(key,item.id)});
+  $("installedSummary").innerHTML='<div class="installed-stat"><strong>'+items.length+'</strong><span>TRACKED INSTALLATIONS</span></div><div class="installed-stat"><strong>'+duplicateIds.size+'</strong><span>POSSIBLE DUPLICATES</span></div><div class="installed-stat"><strong>'+items.filter(x=>x.status==="disabled").length+'</strong><span>DISABLED RECORDS</span></div><p>Browser tracker only: it cannot yet read or change your Windows game folders.</p>';
+  html=items.length?items.map(item=>'<div class="collection-item installed-item"><div class="collection-symbol">✓</div><div class="collection-mod-title"><strong>'+escapeHTML(item.title)+'</strong><small>'+escapeHTML(item.version||"Version not recorded")+' · Added '+new Date(item.installedAt).toLocaleDateString()+' · '+escapeHTML(item.installPath||"Folder not recorded")+'</small>'+(item.notes?'<small>'+escapeHTML(item.notes)+'</small>':'')+'</div><span class="install-status '+(item.status==="disabled"?"disabled":"active")+'">'+(item.status==="disabled"?"DISABLED":"TRACKED")+'</span>'+(duplicateIds.has(item.id)?'<span class="duplicate-flag">POSSIBLE DUPLICATE</span>':'')+'<button class="details-button" data-install-toggle="'+escapeHTML(item.id)+'">'+(item.status==="disabled"?"ENABLE":"DISABLE")+'</button><button class="details-button" data-install-edit="'+escapeHTML(item.id)+'">EDIT</button><button class="details-button" data-install-remove="'+escapeHTML(item.id)+'">REMOVE RECORD</button></div>').join(""):'<div class="empty-state"><strong>No installed mods tracked</strong><p>Open a mod details panel and choose Track installation after installing it in your game.</p></div>';
+ }else if(activePage==="saved"){
+  $("installedSummary").innerHTML="";
   const items=saved();if(!items.length)html='<div class="empty-state"><strong>Your saved library is empty</strong><p>Save mods from Discover. Each game keeps its own independent saved list.</p></div>';else html=items.map(m=>cardHTML(m,{selectable:true})).join("");
  }else if(activePage==="history"){
   const items=history.filter(x=>x.game===activeGame);html=items.length?items.map(x=>'<div class="collection-item"><div class="collection-symbol">↗</div><div><strong>'+escapeHTML(x.title)+'</strong><small>'+(x.source==="nexus"?"Nexus Mods":"mod.io")+' · '+new Date(x.at).toLocaleString()+'</small></div><button class="details-button" data-history-open="'+escapeHTML(x.id)+'">OPEN SOURCE</button></div>').join(""):'<div class="empty-state"><strong>Nothing viewed yet</strong><p>Open a source page from a mod details panel to see it here.</p></div>';
@@ -237,6 +258,9 @@ function renderLibrary(){
   downloadCache=downloadCache.filter(entry=>entry.id!==button.dataset.downloadRemove);
   localStorage.setItem("mmvr_download_cache_v1",JSON.stringify(downloadCache));renderLibrary();
  });
+ document.querySelectorAll("[data-install-toggle]").forEach(b=>b.onclick=()=>{const item=installedForGame().find(x=>x.id===b.dataset.installToggle);if(item){item.status=item.status==="disabled"?"tracked":"disabled";saveInstalled();renderLibrary()}});
+ document.querySelectorAll("[data-install-remove]").forEach(b=>b.onclick=()=>{if(!confirm("Remove this installation record? This does not uninstall or delete game files."))return;installedMods[activeGame]=installedForGame().filter(x=>x.id!==b.dataset.installRemove);saveInstalled();renderLibrary()});
+ document.querySelectorAll("[data-install-edit]").forEach(b=>b.onclick=()=>{const item=installedForGame().find(x=>x.id===b.dataset.installEdit);if(item)editInstallation(item)});
  const back=$("backCollections");if(back)back.onclick=()=>{activeCollectionId=null;renderLibrary()};
  updateSelectionInfo();
 }function updateSelectionInfo(){$("selectionInfo").textContent=selectedIds.size+" selected";const select=$("targetCollection");if(select){const current=select.value;select.innerHTML='<option value="">Choose collection…</option>'+(collections[activeGame]||[]).map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name)+'</option>').join("");if(current)select.value=current}const add=$("addToCollection");if(add)add.disabled=selectedIds.size===0||!(collections[activeGame]||[]).length}
@@ -267,7 +291,7 @@ async function runLiveSearch(){
 function scheduleLiveSearch(){clearTimeout(searchTimer);if(liveEnabled)searchTimer=setTimeout(runLiveSearch,450)}
 function bulkOpen(){const list=saved().filter(m=>selectedIds.size===0||selectedIds.has(m.id));if(!list.length)return showToast("There are no saved mod links to open.");if(list.length>1&&!confirm("Open "+list.length+" source pages in separate tabs? Your browser may block multiple pop-ups."))return;let opened=0;list.forEach((m,i)=>setTimeout(()=>{const w=window.open(m.url,"_blank","noopener,noreferrer");if(w)opened++},i*220));showToast("Opening "+list.length+" saved source pages")}
 function exportLibrary(){
- const payload={format:"MMVR_LIBRARY_BACKUP",version:1,exportedAt:new Date().toISOString(),saved:{bas:readObj("mmvr_saved_bas",[]),bonelab:readObj("mmvr_saved_bonelab",[])},collections:readObj("mmvr_collections_v2",{}),history:readObj("mmvr_history_v2",[]),downloads:readObj("mmvr_download_cache_v1",[]).map(item=>({...item,downloadUrl:"",status:"provider_page"}))};
+ const payload={format:"MMVR_LIBRARY_BACKUP",version:1,exportedAt:new Date().toISOString(),installed:installedMods,saved:{bas:readObj("mmvr_saved_bas",[]),bonelab:readObj("mmvr_saved_bonelab",[])},collections:readObj("mmvr_collections_v2",{}),history:readObj("mmvr_history_v2",[]),downloads:readObj("mmvr_download_cache_v1",[]).map(item=>({...item,downloadUrl:"",status:"provider_page"}))};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob);const link=document.createElement("a");
  link.href=url;link.download="mmvr-library-backup-"+new Date().toISOString().slice(0,10)+".json";
@@ -282,6 +306,7 @@ function importLibraryFile(file){
    const data=JSON.parse(String(reader.result||""));
    if(data.format!=="MMVR_LIBRARY_BACKUP"||data.version!==1||!data.saved||typeof data.saved!=="object")throw new Error("This is not a supported MMVR backup.");
    for(const game of ["bas","bonelab"]){
+    const oldInstalled=Array.isArray(installedMods[game])?installedMods[game]:[],newInstalled=Array.isArray(data.installed?.[game])?data.installed[game]:[],byInstallId=new Map(oldInstalled.map(x=>[x.id,x]));newInstalled.filter(x=>x&&typeof x.id==="string"&&typeof x.title==="string").forEach(x=>byInstallId.set(x.id,x));installedMods[game]=[...byInstallId.values()];
     const existing=readObj("mmvr_saved_"+game,[]),incoming=Array.isArray(data.saved[game])?data.saved[game]:[];
     const merged=new Map(existing.filter(x=>x&&x.id).map(x=>[x.id,x]));
     incoming.filter(x=>x&&typeof x.id==="string"&&typeof x.title==="string").forEach(x=>merged.set(x.id,x));
@@ -295,7 +320,7 @@ function importLibraryFile(file){
     incoming.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string").forEach(x=>{const old=byId.get(x.id);byId.set(x.id,old?{...old,ids:[...new Set([...(old.ids||[]),...(x.ids||[])])]}:x)});
     currentCollections[game]=[...byId.values()];
    }
-   localStorage.setItem("mmvr_collections_v2",JSON.stringify(currentCollections));
+   localStorage.setItem("mmvr_collections_v2",JSON.stringify(currentCollections));saveInstalled();
    const oldHistory=readObj("mmvr_history_v2",[]),newHistory=Array.isArray(data.history)?data.history:[];
    const historyMap=new Map([...oldHistory,...newHistory].filter(x=>x&&x.id&&x.at).map(x=>[x.id+"|"+x.at,x]));
    localStorage.setItem("mmvr_history_v2",JSON.stringify([...historyMap.values()].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,100)));
