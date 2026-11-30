@@ -307,3 +307,12 @@ body[data-theme="purple"] .rail-feature{background:linear-gradient(155deg,#38265
 .install-status.active{background:#65d5a31a;color:#65d5a3}.install-status.disabled{background:#9b8ba51a;color:var(--muted)}
 .duplicate-flag{background:#e9a34b20;color:#e9b66f}
 #detailInstall{border:1px solid var(--border-strong)}
+
+.pcvr-actions{display:flex;align-items:center;gap:14px;margin:18px 0}.runtime-status{font-size:11px;color:var(--muted)}
+.pcvr-game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.pcvr-game-card,.pcvr-scan-panel{padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.pcvr-game-card p,.pcvr-game-card small{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:11px}
+.pcvr-scan-panel{display:grid;gap:14px;margin-top:18px}.pcvr-scan-controls{display:flex;gap:10px;flex-wrap:wrap}
+.pcvr-scan-controls select{min-width:220px;flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text)}
+.folder-scan-results{max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);font:11px/1.5 ui-monospace,monospace}
+@media(max-width:850px){.pcvr-game-grid{grid-template-columns:1fr}}
