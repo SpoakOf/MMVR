@@ -1,5 +1,23 @@
 "use strict";
 const $=id=>document.getElementById(id);
+const THEME_KEY="mmvr_theme_v1";
+const THEMES=["purple","emerald","mono","reverse"];
+function applyTheme(theme,notify=false){
+ const chosen=THEMES.includes(theme)?theme:"purple";
+ document.body.dataset.theme=chosen;
+ localStorage.setItem(THEME_KEY,chosen);
+ syncThemeChoices();
+ if(notify)showToast("Theme changed to "+({purple:"Lavender",emerald:"Emerald",mono:"Mono",reverse:"Reverse mono"}[chosen])+".");
+}
+function syncThemeChoices(){
+ const active=document.body.dataset.theme||"purple";
+ document.querySelectorAll("[data-theme-choice]").forEach(button=>{
+  const selected=button.dataset.themeChoice===active;
+  button.classList.toggle("selected",selected);
+  button.setAttribute("aria-pressed",String(selected));
+ });
+}
+
 const GAME={bas:{name:"Blade & Sorcery",label:"BLADE & SORCERY",short:"B&S"},bonelab:{name:"BONELAB",label:"BONELAB",short:"BONELAB"}};
 const demoMods=[
 {id:"bas-demo-01",game:"bas",title:"Expanded Weapon Arsenal",author:"MMVR Preview Team",source:"nexus",category:"Weapons",description:"A preview listing for a broad weapon collection. The finished card will show real mod descriptions, version details, images, and file metadata from the provider.",tags:["weapons","swords","axes","weapon pack"],downloads:18240,date:"2026-10-20",url:"https://www.nexusmods.com/bladeandsorcery"},
@@ -34,6 +52,7 @@ function distance(a,b){const row=Array.from({length:b.length+1},(_,i)=>i);for(le
 function expandedTerms(q){const terms=normalize(q).split(/\s+/).filter(Boolean),out=new Set(terms);terms.forEach(t=>(synonyms[t]||[]).forEach(x=>normalize(x).split(" ").forEach(y=>out.add(y))));return [...out]}
 function relevance(mod,q){if(!q)return 1;const original=normalize(q),terms=normalize(q).split(/\s+/).filter(Boolean),title=normalize(mod.title),author=normalize(mod.author),desc=normalize(mod.description),tags=normalize([mod.category,...mod.tags].join(" "));let score=0;for(const term of terms){let best=0;const variants=[term,...(synonyms[term]||[]).flatMap(x=>normalize(x).split(" "))];for(const v of variants){if(!v)continue;if(title===v)best=Math.max(best,1.25);else if(title.includes(v))best=Math.max(best,.98);if(tags.split(" ").includes(v))best=Math.max(best,.88);else if(tags.includes(v))best=Math.max(best,.72);if(desc.includes(v))best=Math.max(best,.48);if(author.includes(v))best=Math.max(best,.35);for(const word of title.split(" ")){if(v.length>3&&word.length>3&&distance(v,word)===1)best=Math.max(best,.65)}}score+=best}let result=score/terms.length;if(title.includes(original))result=Math.min(1.3,result+.25);return result}
 function openSettings(){
+ syncThemeChoices();
  $("nexusApiKey").value=sessionStorage.getItem("mmvr_nexus_key")||"";
  $("modioApiKey").value=sessionStorage.getItem("mmvr_modio_key")||"";
  $("modioBasGameId").value=localStorage.getItem("mmvr_modio_bas_id")||"";
@@ -240,4 +259,6 @@ function renderSuggestions(){const box=$("suggestions");const q=searchTerm.trim(
 document.querySelectorAll("[data-game]").forEach(b=>b.addEventListener("click",()=>setGame(b.dataset.game)));document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));document.querySelectorAll("[data-source]").forEach(b=>b.addEventListener("click",()=>{activeSource=b.dataset.source;document.querySelectorAll("[data-source]").forEach(x=>x.classList.toggle("active",x===b));if(liveEnabled)runLiveSearch();else renderDiscover()}));
 $("globalSearch").addEventListener("input",e=>{searchTerm=e.target.value;renderSuggestions();if(activePage!=="discover")setPage("discover");renderDiscover();scheduleLiveSearch()});$("globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){recordSearch(searchTerm);$("suggestions").classList.add("hidden");renderDiscover()}if(e.key==="Escape")$("suggestions").classList.add("hidden")});document.addEventListener("click",e=>{if(!e.target.closest(".global-search-wrap"))$("suggestions").classList.add("hidden")});document.addEventListener("keydown",e=>{if(e.key==="/"&&document.activeElement.tagName!=="INPUT"&&document.activeElement.tagName!=="TEXTAREA"){e.preventDefault();$("globalSearch").focus()}if(e.key==="Escape"){closeDetails();closeSettings()}});
 ["categoryFilter","sortFilter","matchFilter","savedOnly"].forEach(id=>$(id).addEventListener("change",renderDiscover));$("clearFilters").onclick=()=>{activeSource="all";$("categoryFilter").value="all";$("sortFilter").value="relevance";$("matchFilter").value="0";$("savedOnly").checked=false;document.querySelectorAll("[data-source]").forEach(b=>b.classList.toggle("active",b.dataset.source==="all"));renderDiscover()};$("heroBrowse").onclick=()=>{$("globalSearch").focus();window.scrollTo({top:0,behavior:"smooth"})};$("heroSaved").onclick=()=>setPage("saved");$("selectAll").onclick=()=>{saved().forEach(m=>selectedIds.add(m.id));renderLibrary()};$("clearSelection").onclick=()=>{selectedIds.clear();renderLibrary()};$("openSelected").onclick=bulkOpen;$("createCollection").onclick=()=>{const name=$("collectionName").value.trim();if(!name)return showToast("Enter a collection name first.");collections[activeGame]=collections[activeGame]||[];if(collections[activeGame].some(c=>c.name.toLowerCase()===name.toLowerCase()))return showToast("A collection with that name already exists.");collections[activeGame].push({id:"col-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),name,ids:[]});localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));$("collectionName").value="";renderLibrary();showToast("Collection created")};$("addToCollection").onclick=()=>{const id=$("targetCollection").value;if(!id)return showToast("Choose a collection first.");const c=(collections[activeGame]||[]).find(x=>x.id===id);if(!c)return;const valid=new Set(saved().map(m=>m.id));const additions=[...selectedIds].filter(x=>valid.has(x)&&!c.ids.includes(x));c.ids.push(...additions);localStorage.setItem("mmvr_collections_v2",JSON.stringify(collections));selectedIds.clear();showToast(additions.length+" mod(s) added to collection");renderLibrary()};$("exportLibrary").onclick=exportLibrary;$("importLibrary").onclick=()=>$("importLibraryFile").click();$("importLibraryFile").onchange=e=>{importLibraryFile(e.target.files?.[0]);e.target.value=""};$("settingsButton").onclick=openSettings;$("settingsSave").onclick=saveSettings;$("settingsClear").onclick=clearSettings;$("settingsCancel").onclick=closeSettings;$("settingsClose").onclick=closeSettings;document.querySelectorAll("[data-close-settings]").forEach(b=>b.onclick=closeSettings);document.querySelectorAll("[data-close-modal]").forEach(b=>b.onclick=closeDetails);$("detailModal").addEventListener("click",e=>{if(e.target.classList.contains("modal-backdrop"))closeDetails()});document.addEventListener("keydown",e=>{if(e.key==="Enter"&&document.activeElement===$("collectionName"))$("createCollection").click()});
+document.querySelectorAll("[data-theme-choice]").forEach(button=>button.addEventListener("click",()=>applyTheme(button.dataset.themeChoice,true)));
+applyTheme(localStorage.getItem(THEME_KEY)||"purple");
 setGame("bas");
