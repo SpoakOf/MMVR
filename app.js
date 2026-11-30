@@ -98,7 +98,7 @@ function compatibilityState(mod){
 }
 function compatibilityLabel(mod){
  const state=compatibilityState(mod);
- return state.mismatch?"POSSIBLE MISMATCH · "+state.versions.join(", "):state.versions.length?"VERSION MENTIONED · "+state.versions.join(", "):"VERSION NOT SPECIFIED";
+ const label=state.mismatch?"POSSIBLE MISMATCH · "+state.versions.join(", "):state.versions.length?"VERSION MENTIONED · "+state.versions.join(", "):"VERSION NOT SPECIFIED";return state.stale?label+" · NOT RECENTLY UPDATED":label;
 }
 function refreshCompatibilityFilters(){
  const items=liveEnabled?(liveMods||[]):demoMods.filter(m=>m.game===activeGame);
