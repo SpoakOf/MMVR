@@ -239,18 +239,18 @@ function editInstallation(item){const version=prompt("Installed version:",item.v
 function addSavedLinks(){
  const field=$("savedLinksInput"),raw=field.value.trim();
  if(!raw)return showToast("Paste at least one Nexus Mods or mod.io link.");
- const urls=raw.split(/[\\s,]+/).map(x=>x.trim()).filter(Boolean),list=saved(),seen=new Set(list.map(x=>String(x.url||"").toLowerCase()));
+ const urls=raw.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean),list=saved(),seen=new Set(list.map(x=>String(x.url||"").toLowerCase()));
  let added=0,invalid=0,duplicates=0;
  for(const value of urls){
   let url;try{url=new URL(value)}catch{invalid++;continue}
-  if(url.protocol!=="https:"||!/(^|\\.)nexusmods\\.com$|(^|\\.)mod\\.io$/.test(url.hostname)){invalid++;continue}
+  if(url.protocol!=="https:"||!/(^|\.)nexusmods\.com$|(^|\.)mod\.io$/.test(url.hostname)){invalid++;continue}
   const isNexus=url.hostname.endsWith("nexusmods.com");
-  const match=isNexus?url.pathname.match(/\\/mods\\/(\\d+)/i):url.pathname.match(/\\/m\\/(?:[^/]*?[-.])?(\\d+)(?:\\/|$)/i)||url.pathname.match(/\\/(\\d+)(?:\\/|$)/);
+  const match=isNexus?url.pathname.match(/\/mods\/(\d+)/i):url.pathname.match(/\/m\/(?:[^/]*?[-.])?(\d+)(?:\/|$)/i)||url.pathname.match(/\/(\d+)(?:\/|$)/);
   if(!match){invalid++;continue}
   const providerId=match[1],canonical=url.origin+url.pathname;
   if(seen.has(canonical.toLowerCase())){duplicates++;continue}
   const slug=url.pathname.split("/").filter(Boolean).slice(-1)[0]||"Saved mod";
-  const title=decodeURIComponent(slug).replace(/[-_]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+  const title=decodeURIComponent(slug).replace(/[-_]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
   list.unshift({id:"manual-"+(isNexus?"nexus":"modio")+"-"+activeGame+"-"+providerId,providerId,source:isNexus?"nexus":"modio",game:activeGame,title,author:"Saved link",category:"User-saved link",description:"Added by pasting a provider URL. Open the source page to view its current details.",downloads:0,url:canonical,thumbnail:"",manualLink:true});
   seen.add(canonical.toLowerCase());added++;
  }
