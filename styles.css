@@ -186,3 +186,7 @@ body[data-theme] .toast{background:var(--surface);border-color:var(--border-stro
 /* Space Grotesk typography system */
 body[data-theme]{font-family:"Space Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"ss01" on,"cv11" on;letter-spacing:.005em}
 body[data-theme] h1,body[data-theme] h2,body[data-theme] h3,body[data-theme] .brand-word,body[data-theme] .stat-value{font-family:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.035em}
+
+/* Game-version hints are informational only; they are not verified compatibility claims. */
+.tag-compatibility{max-width:100%;white-space:normal;border:1px solid color-mix(in srgb,var(--accent,var(--yellow)) 34%,transparent);background:color-mix(in srgb,var(--accent,var(--yellow)) 9%,transparent);color:var(--text);font-size:9px;letter-spacing:.15px}
+.compatibility-meta{color:var(--muted)!important}
